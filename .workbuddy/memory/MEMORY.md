@@ -33,8 +33,60 @@
 ## 每日维护知识库侧边栏（automation-1779846467008）
 - 触发频率：每天 10:30
 - 工作目录：C:\Users\42692\WorkBuddy\Claw\knowledge-base
-- 执行内容：跑 update_sidebar.py 更新本地 _sidebar.md 和 README.md，然后将 docs/ 下三个文件夹（讲话稿/申论/软考）增量同步到乐享「示例知识库」对应目录
+- 执行内容：跑 update_sidebar.py 更新本地 _sidebar.md 和 README.md，然后跑 `scripts\sync_to_lexiang.py` 把 docs/ 下**全部 14 个目录**增量同步到乐享 Not_Every 空间
 - 禁止操作：git commit/push
+
+## ⭐ 乐享全量同步脚本（2026-11-27 建立，定时任务已接入）
+- 脚本：`C:\Users\42692\WorkBuddy\Claw\knowledge-base\scripts\sync_to_lexiang.py`
+- 参数：`--verify` 只读比对 / `--dry-run` 只列清单 / 无参数=全流程（同步+复验）
+- 覆盖 docs/ 下 14 个目录（1053 篇），远端清单三向合并比对，只补「本地有远端无」
+- 断点续传：`.workbuddy/tmp_lx/import_full_progress_20261127.json`
+- **两种存储类型必须走不同链路**：
+  - file（kb_file/.md）：讲话稿、申论、软考 7 个科目、高性价比、电子资源、示例
+  - page（colab_page/在线文档）：寓言故事、视频文案 → `entry_create_entry(page)` + `block_update_page(replace_content)`
+- **建目录/试写顺序**：先建目录 → 刷新快照 → 再算缺口。直接在目标目录试写会污染缺口计算（误判已存在而漏传）
+
+## 乐享目录映射（14 个，含 2026-11-27 新建）
+space_id: `1a973c76f7c84028b822fa4b6c077d11`（空间名 Not_Every）｜root_entry_id: `642346cd69904ba0920d432033a12e69`
+
+| 目录 | parent entry_id | 类型 |
+|---|---|---|
+| 讲话稿 | 2a1e2f3ca1794603b64c309823f5f083 | file |
+| 申论 | 34eb972336e44f94b21c690b395a8f24 | file |
+| 寓言故事 | 25703733a3c54f71813e56703ea6829b | page |
+| 视频文案 | 10e27cc4cf4344ecbeabd67385c59821 | page |
+| 软考（母目录） | ea3a2482c4974111b2f3c781add23e6e | folder |
+| （高级）系统分析师 | babb9c7c1a2849cb8b3dd7f3a8c9a4a6 | file |
+| （高级）系统规划与管理师 | 9b740e149fcd48f9a94de214fbe0e900 | file |
+| （高级）系统架构设计师 | 409ccba7be4e4fe0afd85118dcac17c5 | file |
+| （高级）信息系统项目管理师 | 9a167a2e354446bba5d809dbb72b9c46 | file |
+| （中级）系统集成项目管理工程师 | 004c7cb4f0c945558f50fd32ee83cac3 | file |
+| （中级）信息系统管理工程师 | a8afc132aaf040f69902f5ccd9dac1c2 | file |
+| （中级）信息系统监理师 | b06c4c29da82474ca3fcced6b15d040d | file |
+| 高性价比 | d5bca0630ae04979b268e15e8b0747f3 | file |
+| 电子资源 | 56d35e65cb9b4437b633215ef3f95f18 | file |
+| 示例 | 584f17e030d1432680f5c8008a1f1ca4 | file |
+
+- 顶层 index：`docs\高性价比.md` → 高性价比目录、`docs\电子资源.md` → 电子资源目录，条目名 = 目录名
+- `docs\电子资源\books.json`（7 MB）不入库
+- 远端多余项（保留不动）：软考（高级）系统规划与管理师 `2026-08-06`、软考（中级）系统集成项目管理工程师 `ZZTEST-delete-me`、根目录两个「【待删除-误建】」条目
+
+## ⭐ WorkBuddy 资料库同步脚本（2026-11-27 建立，定时任务 Step 3）
+- 脚本：`C:\Users\42692\WorkBuddy\Claw\knowledge-base\scripts\sync_to_library.py`
+- 目标空间：我的资料（personal）space_id `HV4j4JS6RkOoajvb773w5N`
+- 依赖 WorkBuddy 内置 library skill（路径：`C:\Users\42692\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\resources\plugins\workbuddy-builtin\skills\library`），调 `manage/create_folder.py` + `doc/create_doc.py`
+- **必须跑在 WorkBuddy 客户端内**（依赖宿主 IPC 通道）
+- 覆盖 docs/ 全部 14 个目录 + 2 个顶层 index = 1055 篇；建 15 个文件夹（软考 7 科目挂在「软考」下）
+- 标题取 Markdown 首个一级标题（讲话稿是真实讲话标题，不是日期文件名）
+- 断点续传 `.workbuddy/tmp_lx/library_sync_progress.json`；启动时按标题做目录级+文档级对账，进度丢了也不重复建
+- 幂等：重复执行零新增
+- **坑（务必记住）**：
+  1. `list-nodes` 是分页的，limit=200 会漏（105 篇只返 100），必须 hasMore+offset 循环
+  2. **没有 delete-node API**，误建节点只能改名加「【待删除】」前缀交人工删
+  3. **不能 nohup / & 后台跑**，进程随 shell 退出被杀；用 WorkBuddy 后台任务方式
+  4. 本地确有多个同名文档（两篇「在市委常委会（扩大）会议上的讲话」= 6/3 和 7/1 两场不同的会），按创建顺序对账，**不要按标题去重删除**
+  5. `create_doc.py` 只吃 Markdown，组件标签（`<Paragraph>` 等）会被拒，脚本已预检
+  6. 试写文档要 rename+move 复用，不要重删重建
 
 ## 乐享 MCP 连接持续问题（最近 2 次执行均为 disconnected）
 - 2026-07-07、2026-07-08 两次执行均因 lexiang connector disconnected 导致 mcp__lexiang__* 工具不可用
