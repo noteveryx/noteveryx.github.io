@@ -74,7 +74,7 @@ space_id: `1a973c76f7c84028b822fa4b6c077d11`（空间名 Not_Every）｜root_ent
 ## ⭐ WorkBuddy 资料库同步脚本（2026-11-27 建立，定时任务 Step 3）
 - 脚本：`C:\Users\42692\WorkBuddy\Claw\knowledge-base\scripts\sync_to_library.py`
 - 目标空间：我的资料（personal）space_id `HV4j4JS6RkOoajvb773w5N`
-- 依赖 WorkBuddy 内置 library skill（路径：`C:\Users\42692\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\resources\plugins\workbuddy-builtin\skills\library`），调 `manage/create_folder.py` + `doc/create_doc.py`
+- 依赖 WorkBuddy 内置 library skill（**路径由脚本动态探测**，见下方「坑 7」），调 `manage/create_folder.py` + `doc/create_doc.py`
 - **必须跑在 WorkBuddy 客户端内**（依赖宿主 IPC 通道）
 - 覆盖 docs/ 全部 14 个目录 + 2 个顶层 index = 1055 篇；建 15 个文件夹（软考 7 科目挂在「软考」下）
 - 标题取 Markdown 首个一级标题（讲话稿是真实讲话标题，不是日期文件名）
@@ -87,6 +87,7 @@ space_id: `1a973c76f7c84028b822fa4b6c077d11`（空间名 Not_Every）｜root_ent
   4. 本地确有多个同名文档（两篇「在市委常委会（扩大）会议上的讲话」= 6/3 和 7/1 两场不同的会），按创建顺序对账，**不要按标题去重删除**
   5. `create_doc.py` 只吃 Markdown，组件标签（`<Paragraph>` 等）会被拒，脚本已预检
   6. 试写文档要 rename+move 复用，不要重删重建
+  7. **（2026-12-02 修复）library skill 路径会随客户端升级变化**：旧版在 `<Programs>\WorkBuddy\resources\app.asar.unpacked\...`，5.12.2 起迁到 `<Programs>\WorkBuddy\versions\<ver>\resources\app.asar.unpacked\...`。硬编码路径会导致 Step 3 报 `空输出: space.workspace.list-nodes | can't open file ...app.asar.unpacked\resources\plugins\workbud...`。现已把 LIB 改为 `_discover_library_skill()` 动态探测（旧路径 → `versions/<ver>` 按版本号倒序 → os.walk 兜底），**后续客户端再升级无需改脚本**
 
 ## 乐享 MCP 连接持续问题（最近 2 次执行均为 disconnected）
 - 2026-07-07、2026-07-08 两次执行均因 lexiang connector disconnected 导致 mcp__lexiang__* 工具不可用

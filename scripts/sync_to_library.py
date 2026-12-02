@@ -37,12 +37,62 @@ DOCS = os.path.join(BASE_DIR, "docs")
 TMP = os.path.join(BASE_DIR, ".workbuddy", "tmp_lx")
 PROGRESS = os.path.join(TMP, "library_sync_progress.json")
 
-LIB = os.path.join(os.environ.get("WORKBUDDY_CONFIG_DIR", ""),
-                   "..", "..", "AppData", "Local", "Programs", "WorkBuddy", "resources",
-                   "app.asar.unpacked", "resources", "plugins", "workbuddy-builtin",
-                   "skills", "library")
-if not os.path.isdir(LIB):
-    LIB = r"C:\Users\42692\AppData\Local\Programs\WorkBuddy\resources\app.asar.unpacked\resources\plugins\workbuddy-builtin\skills\library"
+def _discover_library_skill():
+    """定位 WorkBuddy 内置 library skill 目录。
+
+    WorkBuddy 安装目录结构会随版本变化：
+      旧: <ProgramFiles>/WorkBuddy/resources/app.asar.unpacked/...
+      新: <ProgramFiles>/WorkBuddy/versions/<ver>/resources/app.asar.unpacked/...
+    因此这里按优先级多路探测，避免客户端升级后脚本失效。
+    """
+    rel = os.path.join("resources", "app.asar.unpacked", "resources", "plugins",
+                       "workbuddy-builtin", "skills", "library")
+    candidates = []
+    prog = os.environ.get("WORKBUDDY_PROGRAM_DIR") or os.environ.get("WORKBUDDY_APP_DIR")
+    roots = []
+    if prog:
+        roots.append(prog)
+    roots.append(os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "WorkBuddy"))
+    roots.append(r"C:\Program Files\WorkBuddy")
+    roots.append(r"C:\Program Files (x86)\WorkBuddy")
+
+    for root in roots:
+        if not root:
+            continue
+        candidates.append(os.path.join(root, rel))
+        versions_dir = os.path.join(root, "versions")
+        if os.path.isdir(versions_dir):
+            vers = []
+            try:
+                vers = sorted(os.listdir(versions_dir), reverse=True)
+            except OSError:
+                vers = []
+            for v in vers:
+                candidates.append(os.path.join(versions_dir, v, rel))
+
+    # 兜底：全局扫描 Programs 目录下 3 层内的 library skill
+    for root in roots:
+        if not root or not os.path.isdir(root):
+            continue
+        try:
+            for dirpath, dirnames, _ in os.walk(root):
+                depth = dirpath[len(root):].count(os.sep)
+                if depth > 4:
+                    dirnames[:] = []
+                    continue
+                if os.path.basename(dirpath) == "library" and os.path.isfile(
+                        os.path.join(dirpath, "space_api.py")):
+                    candidates.append(dirpath)
+        except OSError:
+            continue
+
+    for c in candidates:
+        if c and os.path.isfile(os.path.join(c, "space_api.py")):
+            return c
+    raise RuntimeError("未找到 WorkBuddy library skill 目录，候选: %s" % candidates[:6])
+
+
+LIB = _discover_library_skill()
 
 SPACE_ID = "HV4j4JS6RkOoajvb773w5N"   # 我的资料（personal）
 
