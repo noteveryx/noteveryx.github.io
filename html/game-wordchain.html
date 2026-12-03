@@ -465,6 +465,17 @@
       var pal = a.colors;
       var i;
 
+      // 输入条浮在遮罩之上（z-index 45 > overlay 30），
+      // 结束/暂停面板弹出时仍盖在上面可点击，必须随状态隐藏
+      var barEl = document.getElementById('bar');
+      if (barEl) {
+        var showBar = (a.state === 'playing');
+        if (barEl.style.display !== (showBar ? 'flex' : 'none')) {
+          barEl.style.display = showBar ? 'flex' : 'none';
+        }
+        if (!showBar && document.activeElement === inputEl) inputEl.blur();
+      }
+
       // 接龙链（显示最近 10 个，纵向）
       c.save();
       c.font = '500 15px -apple-system,"PingFang SC",system-ui,sans-serif';

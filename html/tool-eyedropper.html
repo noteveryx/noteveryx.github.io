@@ -116,8 +116,7 @@
     input.addEventListener('change', commit);
     input.addEventListener('blur', commit);
     chip.addEventListener('click', function () {
-      ToolBox.copy(value);
-      ToolBox.toast('已复制 ' + value);
+      ToolBox.copy(value).then(function (ok) { ToolBox.toast(ok ? '已复制 ' + value : '复制失败，请长按手动选择'); });
     });
     chip.title = '点击复制';
     return { field: field, set: function (v) { value = v; input.value = v; chip.style.background = v; onChange(v); } };
@@ -193,8 +192,7 @@
     }
 
     copyBtn.addEventListener('click', function () {
-      ToolBox.copy(current);
-      ToolBox.toast('已复制 ' + current);
+      ToolBox.copy(current).then(function (ok) { ToolBox.toast(ok ? '已复制 ' + current : '复制失败，请长按手动选择'); });
     });
 
     pickBtn.addEventListener('click', function () {
@@ -347,10 +345,18 @@
     });
     fileInput.addEventListener('change', function () {
       if (fileInput.files && fileInput.files[0]) handle(fileInput.files[0]);
+      // 清空 value：否则选 A → 选 B → 再选 A 不会触发 change
+      fileInput.value = '';
     });
 
+    var imgSeq = 0;   // 图片加载序号：用于丢弃过期的异步结果
+
     function handle(file) {
+      var my = ++imgSeq;
       ToolBox.readImage(file).then(function (r) {
+        // 竞态保护：先选大图再选小图时，小图通常先解码完成，
+        // 大图的 Promise 后到会把状态覆盖回旧图
+        if (my !== imgSeq) { URL.revokeObjectURL(r.url); return; }
         var cv = document.createElement('canvas');
         var max = 160;                       // 缩到 160px 内统计，够准且快
         var scale = Math.min(1, max / Math.max(r.w, r.h));
@@ -358,14 +364,18 @@
         cv.height = Math.max(1, Math.round(r.h * scale));
         var c = cv.getContext('2d', { willReadFrequently: true });
         c.drawImage(r.img, 0, 0, cv.width, cv.height);
+        // 图片已画进 canvas，Blob URL 可以立刻释放（不释放会持续占用内存）
+        URL.revokeObjectURL(r.url);
         var data;
         try { data = c.getImageData(0, 0, cv.width, cv.height).data; }
         catch (e) { ToolBox.toast('无法读取像素（跨域图片？）'); return; }
 
         // 颜色量化：每通道 4 bit → 4096 个桶，统计频次
         var buckets = {};
+        var opaquePx = 0;          // 不透明像素数：百分比分母要用它，不能用总像素数
         for (var i = 0; i < data.length; i += 4) {
           if (data[i + 3] < 125) continue;                       // 跳过透明像素
+          opaquePx++;
           var key = ((data[i] >> 4) << 8) | ((data[i + 1] >> 4) << 4) | (data[i + 2] >> 4);
           var b = buckets[key];
           if (!b) { b = buckets[key] = { n: 0, r: 0, g: 0, bl: 0 }; }
@@ -376,7 +386,7 @@
           return { n: b.n, hex: rgb2hex(b.r / b.n, b.g / b.n, b.bl / b.n) };
         }).sort(function (a, b) { return b.n - a.n; });
 
-        if (!list.length) { ToolBox.toast('没有可用的颜色'); return; }
+        if (!list.length) { ToolBox.toast('没有可用的颜色（图片可能整张都是透明的）'); return; }
 
         // 相近色合并（距离 < 40 视为同一个色）
         var picked = [];
@@ -390,7 +400,10 @@
           if (!near && picked.length < 8) picked.push({ hex: item.hex, rgb: rgb, pct: item.n });
         });
 
-        var totalPx = cv.width * cv.height;
+        /* 分母用不透明像素数：
+           透明像素已经被跳过了，如果还用总像素数当分母，
+           一张有大量透明背景的图上所有色块的占比都会偏低 */
+        var totalPx = opaquePx || 1;
         sw.innerHTML = '';
         picked.forEach(function (p) {
           var b = el('button', {
@@ -399,9 +412,10 @@
             title: p.hex + '（' + (p.pct * 100 / totalPx).toFixed(1) + '%）'
           });
           b.addEventListener('click', function () {
-            ToolBox.copy(p.hex);
-            if (harmonyApi) harmonyApi.setBase(p.hex);   /* 同步到「配色方案」主色 */
-            ToolBox.toast('已复制 ' + p.hex + '，并设为配色方案主色');
+            ToolBox.copy(p.hex).then(function (ok) {
+              if (harmonyApi) harmonyApi.setBase(p.hex);   /* 同步到「配色方案」主色 */
+              ToolBox.toast(ok ? '已复制 ' + p.hex + '，并设为配色方案主色' : '复制失败，请长按手动选择');
+            });
           });
           sw.appendChild(b);
         });
@@ -413,7 +427,6 @@
     }
   }
 
-  /* ==========================================================
   /* ==========================================================
      Tab 4 · 配色方案
      ------------------------------------------------------------
@@ -534,8 +547,7 @@
         chip.addEventListener('click', function () {
           var v = chip.getAttribute('data-hex');
           if (!v) return;
-          ToolBox.copy(v);
-          ToolBox.toast('已复制 ' + v);
+          ToolBox.copy(v).then(function (ok) { ToolBox.toast(ok ? '已复制 ' + v : '复制失败，请长按手动选择'); });
         });
         item.appendChild(chip);
         item.appendChild(hex);
@@ -581,8 +593,7 @@
 
     copyAllBtn.addEventListener('click', function () {
       if (!current.length) { ToolBox.toast('没有可复制的色值'); return; }
-      ToolBox.copy(current.join(', '));
-      ToolBox.toast('已复制 ' + current.length + ' 个色值');
+      ToolBox.copy(current.join(', ')).then(function (ok) { ToolBox.toast(ok ? '已复制 ' + current.length + ' 个色值' : '复制失败，请长按手动选择'); });
     });
 
     /* 其他 tab 取到的颜色同步过来（屏幕取色 / 图片取色） */

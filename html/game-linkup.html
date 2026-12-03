@@ -166,8 +166,9 @@
     var seq = [];
     for (var r = 0; r < rows; r++) {
       for (var c = 0; c < cols; c += 2) {
+        // 列数保证为偶数，这里不会产生落单格；
+        // 万一落单也不能塞 [i,i] 自配对 —— 那是非法项，会让后续按它消除时出错
         if (c + 1 < cols) seq.push([r * cols + c, r * cols + c + 1]);
-        else seq.push([r * cols + c, r * cols + c]);   // 理论不会发生（列数偶数）
       }
     }
     return seq;
@@ -248,8 +249,14 @@
           seq.push(fp);
           pool.splice(pool.indexOf(fp[0]), 1);
           pool.splice(pool.indexOf(fp[1]), 1);
+          // 占用表必须同步清除：否则后面 canConnect 仍把已消的格当障碍，
+          // 挑不出真正能连通的配对，兜底就失去「保证可解」的意义
+          occ2[fp[0]] = false;
+          occ2[fp[1]] = false;
         } else {
           seq.push([pool[0], pool[1]]);
+          occ2[pool[0]] = false;
+          occ2[pool[1]] = false;
           pool.splice(0, 2);
         }
       }

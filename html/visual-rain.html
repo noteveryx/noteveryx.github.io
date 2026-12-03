@@ -68,12 +68,16 @@
   var ctx = cv.getContext('2d', { alpha: false });
   var bgCv = document.createElement('canvas');   // 背景霓虹层（静态，只在尺寸/配色变化时重绘）
   var bgCtx = bgCv.getContext('2d');
+  var dropCv = document.createElement('canvas');  // 静态水珠层（位置不变，画一次就够）
+  var dropCtx = dropCv.getContext('2d');
   var W = 0, H = 0, DPR = 1;
 
   var drops = [];       // 挂在玻璃上的水珠
   var runners = [];     // 下滑的水珠（带尾迹）
   var ripples = [];     // 敲击玻璃的涟漪
   var t = 0;
+  var MAX_RUNNERS = 60;   // runner 上限：每个都带 26 个尾迹点，攒多了会拖垮渲染
+  var MAX_RIPPLES = 40;   // 涟漪同理：连点会一直堆积
 
   var baseColor = '#5b7cfa';
   var derived = [];
@@ -134,9 +138,11 @@
     cv.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     bgCv.width = cv.width; bgCv.height = cv.height;
+    dropCv.width = cv.width; dropCv.height = cv.height;
     paintBg();
     seed();
-    if (!running) render();
+    paintDrops();
+    if (!running) render(0.016);
   }
 
   function seed() {
@@ -155,29 +161,25 @@
   }
 
   /* ---------------- 绘制 ---------------- */
-  function render() {
+  /* dt：本帧实际经过的秒数。
+     物理量（下滑速度、加速度、涟漪扩散）都要按 dt 走：
+     写死 0.016 等于假设永远 60fps，掉帧或高刷屏上速度就不对了。 */
+  function render(dt) {
+    dt = dt || 0.016;
     // 背景
     ctx.drawImage(bgCv, 0, 0, W, H);
 
-    // 玻璃上的静态水珠
-    var i, d;
-    for (i = 0; i < drops.length; i++) {
-      d = drops[i];
-      ctx.beginPath();
-      ctx.ellipse(d.x, d.y, d.r, d.r * 1.25, 0, 0, 6.2832);
-      ctx.fillStyle = 'rgba(255,255,255,.10)';
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(d.x - d.r * 0.3, d.y - d.r * 0.4, d.r * 0.32, d.r * 0.32, 0, 0, 6.2832);
-      ctx.fillStyle = 'rgba(255,255,255,.42)';
-      ctx.fill();
-    }
+    // 玻璃上的静态水珠：位置固定不变，画一次就够。
+    // 每帧重画一百多个椭圆纯属浪费（背景本来就每帧被覆盖，
+    // 水珠却是不动的），改成单独缓存到一层画布上。
+    ctx.drawImage(dropCv, 0, 0, W, H);
 
     // 下滑的水珠 + 尾迹
+    var i, d;
     for (i = runners.length - 1; i >= 0; i--) {
       var r = runners[i];
-      r.y += r.v * 0.016;
-      r.v += 0.035;
+      r.y += r.v * dt * 60;
+      r.v += 0.035 * dt * 60;
       r.trail.unshift(r.y);
       if (r.trail.length > 26) r.trail.pop();
       if (r.y > H + 30) { runners.splice(i, 1); continue; }
@@ -186,7 +188,10 @@
       ctx.beginPath();
       for (var k = 0; k < r.trail.length; k++) {
         var yy = r.trail[k];
-        var xx = r.x + Math.sin((yy - r.y) * 0.02 + r.wob) * 1.6;
+        /* 摆动只跟「离珠头多远」有关：原来写的是 (yy - r.y)，
+           r.y 每帧都在变 → 整条尾迹会左右抖动，看着像在抽搐。
+           改成以珠头为基准的固定偏移。 */
+        var xx = r.x + Math.sin(r.trail.length - k + r.wob) * 1.6;
         if (k === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
       }
       ctx.strokeStyle = 'rgba(255,255,255,.22)';
@@ -208,13 +213,30 @@
     // 敲击涟漪
     for (i = ripples.length - 1; i >= 0; i--) {
       var rp = ripples[i];
-      rp.age += 0.016;
+      rp.age += dt;
       if (rp.age > 1.1) { ripples.splice(i, 1); continue; }
       ctx.beginPath();
       ctx.arc(rp.x, rp.y, rp.age * 90, 0, 6.2832);
       ctx.strokeStyle = 'rgba(255,255,255,' + (0.35 * (1 - rp.age / 1.1)).toFixed(3) + ')';
       ctx.lineWidth = 2;
       ctx.stroke();
+    }
+  }
+
+  /* 静态水珠画到独立的一层：位置不变，画一次就够 */
+  function paintDrops() {
+    dropCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    dropCtx.clearRect(0, 0, W, H);
+    for (var i = 0; i < drops.length; i++) {
+      var d = drops[i];
+      dropCtx.beginPath();
+      dropCtx.ellipse(d.x, d.y, d.r, d.r * 1.25, 0, 0, 6.2832);
+      dropCtx.fillStyle = 'rgba(255,255,255,.10)';
+      dropCtx.fill();
+      dropCtx.beginPath();
+      dropCtx.ellipse(d.x - d.r * 0.3, d.y - d.r * 0.4, d.r * 0.32, d.r * 0.32, 0, 0, 6.2832);
+      dropCtx.fillStyle = 'rgba(255,255,255,.42)';
+      dropCtx.fill();
     }
   }
 
@@ -225,14 +247,14 @@
     t += dt;
 
     // 偶尔有水珠开始下滑
-    if (Math.random() < 0.035 && runners.length < 22) {
+    if (Math.random() < 0.035 && runners.length < MAX_RUNNERS) {
       var d0 = drops[Math.floor(Math.random() * drops.length)];
       runners.push({
         x: d0.x, y: d0.y, v: 0.4 + Math.random() * 0.8,
         r: d0.r * 0.9, trail: [], wob: Math.random() * 6.28
       });
     }
-    render();
+    render(dt);
   }
 
   function start() { if (running) return; running = true; lastT = 0; rafId = requestAnimationFrame(loop); }
@@ -241,9 +263,10 @@
   /* ---------------- 交互：敲玻璃 ---------------- */
   cv.addEventListener('pointerdown', function (e) {
     var r = cv.getBoundingClientRect();
+    if (ripples.length >= MAX_RIPPLES) ripples.shift();
     ripples.push({ x: e.clientX - r.left, y: e.clientY - r.top, age: 0 });
     // 附近的雨珠被震落
-    for (var i = 0; i < drops.length; i++) {
+    for (var i = 0; i < drops.length && runners.length < MAX_RUNNERS; i++) {
       var d = drops[i];
       var dx = d.x - (e.clientX - r.left), dy = d.y - (e.clientY - r.top);
       if (dx * dx + dy * dy < 120 * 120 && Math.random() < 0.5) {
@@ -268,8 +291,17 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) stop(); else if (!reduceMotion) start();
   });
-  window.addEventListener('resize', resize, { passive: true });
-  window.addEventListener('orientationchange', function () { setTimeout(resize, 220); });
+  /* resize 防抖：拖动窗口/旋转屏幕时 resize 会连续触发，
+     每次都重建画布 + 重排画面会明显卡顿 */
+  var rzTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 150);
+  }, { passive: true });
+  window.addEventListener('orientationchange', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 240);
+  });
 
   var pk = window.PaletteKit.mount(document.getElementById('pk'), {
     value: '#5b7cfa',

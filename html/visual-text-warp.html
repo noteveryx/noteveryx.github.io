@@ -108,7 +108,7 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     fontSize = Math.max(26, Math.min(W * 0.085, 74));
     layout();
-    if (!running) render();
+    if (!running) render(0.016);
   }
 
   /* 逐字排版并记录原始位置 */
@@ -145,16 +145,19 @@
     }
   }
 
-  function render() {
+  function render(dt) {
     ctx.fillStyle = '#0a0b12';
     ctx.fillRect(0, 0, W, H);
 
-    mxS += (mx - mxS) * 0.16;
-    myS += (my - myS) * 0.16;
+    // 平滑系数按 dt 归一化，帧率不同速度一致
+    var k = 1 - Math.pow(1 - 0.16, dt * 60);
+    mxS += (mx - mxS) * k;
+    myS += (my - myS) * k;
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
+    var rgbStr = rgb.r + ',' + rgb.g + ',' + rgb.b;
     for (var i = 0; i < glyphs.length; i++) {
       var g = glyphs[i];
       var dx = g.x0 - mxS, dy = g.y0 - myS;
@@ -173,14 +176,14 @@
       var size = fontSize * (1 + depth * 0.16);
       ctx.font = '600 ' + size.toFixed(1) + 'px "PingFang SC","Microsoft YaHei",system-ui,sans-serif';
       var alpha = 1 - depth * 0.55;
-      ctx.fillStyle = 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',' + alpha.toFixed(3) + ')';
+      ctx.fillStyle = 'rgba(' + rgbStr + ',' + alpha.toFixed(3) + ')';
       ctx.fillText(g.ch, x, y);
     }
 
     if (mxS > -9000) {
       var g2 = ctx.createRadialGradient(mxS, myS, 0, mxS, myS, 120);
-      g2.addColorStop(0, 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',.16)');
-      g2.addColorStop(1, 'rgba(' + rgb.r + ',' + rgb.g + ',' + rgb.b + ',0)');
+      g2.addColorStop(0, 'rgba(' + rgbStr + ',.16)');
+      g2.addColorStop(1, 'rgba(' + rgbStr + ',0)');
       ctx.fillStyle = g2;
       ctx.fillRect(mxS - 120, myS - 120, 240, 240);
     }
@@ -191,7 +194,7 @@
     var dt = lastT ? Math.min((now - lastT) / 1000, 0.05) : 0.016;
     lastT = now;
     t += dt;
-    render();
+    render(dt);
   }
   function start() { if (running) return; running = true; lastT = 0; rafId = requestAnimationFrame(loop); }
   function stop() { running = false; cancelAnimationFrame(rafId); }
@@ -211,9 +214,22 @@
   });
 
   /* ---------------- 交互 ---------------- */
-  cv.addEventListener('pointermove', function (e) { mx = e.clientX; my = e.clientY; }, { passive: true });
-  cv.addEventListener('pointerdown', function (e) { mx = e.clientX; my = e.clientY; }, { passive: true });
-  cv.addEventListener('pointerleave', function () { mx = -9999; my = -9999; });
+  /* 指针移出画布时直接收起（而不是让平滑坐标慢慢滑向 -9999），
+     否则光晕会横穿整屏，文字也会被一路拖走。 */
+  var ptrActive = false;
+  function setPointer(x, y) {
+    mx = x; my = y;
+    if (!ptrActive) { mxS = x; myS = y; ptrActive = true; }
+  }
+  function clearPointer() {
+    ptrActive = false;
+    mx = -9999; my = -9999;
+    mxS = -9999; myS = -9999;
+  }
+  cv.addEventListener('pointermove', function (e) { setPointer(e.clientX, e.clientY); }, { passive: true });
+  cv.addEventListener('pointerdown', function (e) { setPointer(e.clientX, e.clientY); }, { passive: true });
+  cv.addEventListener('pointerleave', clearPointer);
+  cv.addEventListener('pointercancel', clearPointer);
 
   /* ---------------- 闲置淡出 ---------------- */
   var idleTimer = null;
@@ -231,8 +247,17 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) stop(); else if (!reduceMotion) start();
   });
-  window.addEventListener('resize', resize, { passive: true });
-  window.addEventListener('orientationchange', function () { setTimeout(resize, 220); });
+  /* resize 防抖：拖动窗口/旋转屏幕时 resize 会连续触发，
+     每次都重建画布 + 重排画面会明显卡顿 */
+  var rzTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 150);
+  }, { passive: true });
+  window.addEventListener('orientationchange', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 240);
+  });
 
   var pk = window.PaletteKit.mount(document.getElementById('pk'), {
     value: '#ffd166',
@@ -240,7 +265,7 @@
   });
   setColor(pk.get());
   resize();
-  if (!reduceMotion) start(); else render();
+  if (!reduceMotion) start(); else render(0.016);
 })();
 </script>
 </body>

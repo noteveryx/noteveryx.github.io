@@ -1381,9 +1381,6 @@ html[data-theme="amber"] .h-price{color:var(--acid-2)}
     document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('in'); });
   }
 
-  // 主题切换后重绘画布（保持当前验证码不变，仅换配色）
-  document.addEventListener('themechange', function () { if (typeof draw === 'function') draw(); });
-
   // 移动端底部导航：平滑跳转并避开底部固定栏
   mLinks.forEach(function (a) {
     a.addEventListener('click', function (e) {
@@ -1579,15 +1576,29 @@ html[data-theme="amber"] .h-price{color:var(--acid-2)}
     msg.className = 'gate-msg' + (ok ? ' ok' : '');
   }
 
+  /* 主题切换后重绘画布（保持当前验证码不变，仅换配色）。
+     这个监听必须放在验证码所在的 IIFE 内部 —— draw 是内部函数，
+     放在外面 typeof draw 永远是 undefined，监听成了死代码。 */
+  document.addEventListener('themechange', function () {
+    if (gate.classList.contains('open')) draw();
+  });
+
+  var openRaf = 0;
   function openGate() {
     gate.classList.add('open');
     gate.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
     input.value = ''; say('', false); tries = 0;
-    requestAnimationFrame(function () { gen(); input.focus(); });
+    cancelAnimationFrame(openRaf);
+    openRaf = requestAnimationFrame(function () {
+      // 下一帧之前可能已被关闭，此时不能再 focus（会把焦点送进 aria-hidden 的弹层）
+      if (!gate.classList.contains('open')) return;
+      gen(); input.focus();
+    });
   }
 
   function closeGate() {
+    cancelAnimationFrame(openRaf);
     gate.classList.remove('open');
     gate.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';

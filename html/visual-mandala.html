@@ -144,12 +144,40 @@
   var WIDTHS = [0.6, 1, 2];
   var wIdx = 1;
 
-  /* 笔色：由调色板决定，不写死 */
+  /* 笔色：由调色板决定，不写死
+     userColor = 用户在调色板里选的原色；penColor = 实际落笔的颜色
+     （墨/纸底色相反，原色在某个底色下会看不见，所以按底色派生明度） */
+  var userColor = '#22242a';
   var penColor = '#22242a';
-  function setPenColor(hex) { penColor = hex; }
+  function setPenColor(hex) {
+    userColor = hex;
+    ensurePenVisible();
+  }
+
+  /* 相对亮度 0~1 */
+  function luma(rgb) {
+    return (0.2126 * rgb.r + 0.7152 * rgb.g + 0.0722 * rgb.b) / 255;
+  }
+
+  function ensurePenVisible() {
+    penColor = visibleOnBg(userColor);
+  }
+
+  /* 把任意颜色调整到与当前底色有足够对比 */
+  function visibleOnBg(hex) {
+    var bg = window.PaletteKit.hex2rgb(bgColor());
+    var pen = window.PaletteKit.hex2rgb(hex);
+    if (!bg || !pen) return hex;
+    var bl = luma(bg), pl = luma(pen);
+    if (Math.abs(bl - pl) >= 0.24) return hex;          // 对比够，保持原色
+    var hsl = window.PaletteKit.rgb2hsl(pen.r, pen.g, pen.b);
+    var target = bl < 0.5 ? 0.86 : 0.16;                // 深底 → 亮笔；浅底 → 暗笔
+    var c = window.PaletteKit.hsl2rgb(hsl.h, Math.max(0.18, hsl.s), target);
+    return window.PaletteKit.rgb2hex(c.r, c.g, c.b);
+  }
 
   var snapLimit = 6;
-  var snaps = [];                 // 撤销快照 {data: ImageData}
+  var snaps = [];                 // 撤销快照（小尺寸 canvas，避免全分辨率 ImageData 撑爆内存）
 
   var drawing = false;
   var last = null;                // 上一笔端点 {x, y}
@@ -175,8 +203,12 @@
     cv.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     paintBg();
-    // 把旧内容按旧尺寸贴回来（画布坐标 1:1，不做拉伸）
-    if (oldCv) ctx.drawImage(oldCv, 0, 0, oldCv.width / oldDpr, oldCv.height / oldDpr);
+    // 把旧内容按旧尺寸贴回来（画布坐标 1:1，不做拉伸），并居中：
+    // 万花筒是绕画布中心对称生成的，不居中会让图案整体偏移
+    if (oldCv) {
+      var ow = oldCv.width / oldDpr, oh = oldCv.height / oldDpr;
+      ctx.drawImage(oldCv, (W - ow) / 2, (H - oh) / 2, ow, oh);
+    }
   }
 
   function paintBg() {
@@ -227,16 +259,24 @@
   }
 
   /* ---------------- 撤销 ---------------- */
+  /* 快照按降采样保存：全分辨率 ImageData 在 2x 屏上单张就 30MB+，6 张直接撑爆内存 */
+  var SNAP_SCALE = 0.4;
   function pushSnap() {
     if (snaps.length >= snapLimit) snaps.shift();
-    snaps.push({ data: ctx.getImageData(0, 0, cv.width, cv.height) });
+    var sc = document.createElement('canvas');
+    sc.width = Math.max(1, Math.round(cv.width * SNAP_SCALE));
+    sc.height = Math.max(1, Math.round(cv.height * SNAP_SCALE));
+    sc.getContext('2d').drawImage(cv, 0, 0, sc.width, sc.height);
+    snaps.push(sc);
     if (undoBtn) undoBtn.style.opacity = '1';
   }
 
   function undo() {
     var s = snaps.pop();
     if (!s) return;
-    ctx.putImageData(s.data, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(s, 0, 0, W, H);
+    if (undoBtn) undoBtn.style.opacity = snaps.length ? '1' : '0.45';
   }
 
   /* ---------------- 交互 ---------------- */
@@ -283,6 +323,7 @@
   if (clearBtn) clearBtn.addEventListener('click', function () {
     stopAuto();
     snaps.length = 0;
+    if (undoBtn) undoBtn.style.opacity = '0.45';
     paintBg();
   });
 
@@ -293,7 +334,7 @@
     var cx = W / 2, cy = H / 2;
     var R = Math.min(W, H) * 0.36;
     var petals = 5 + Math.floor(Math.random() * 4);
-    var col = window.PaletteKit.random();      // 随机取一个颜色
+    var col = visibleOnBg(window.PaletteKit.random());      // 随机取一个颜色，并保证与底色看得见
 
     var wd = penWidth() * (1 + Math.random() * 1.4);
     var n = symN();
@@ -333,6 +374,8 @@
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', inkMode ? '#12161c' : '#faf7f2');
     snaps.length = 0;      // 底色变了，旧快照不再适用
+    if (undoBtn) undoBtn.style.opacity = '0.45';
+    ensurePenVisible();    // 换底色后重新算一遍笔色，保证看得见
     paintBg();
   });
 
@@ -403,10 +446,13 @@
   wake();
 
   /* ---------------- 启动 ---------------- */
+  /* resize 防抖：拖动窗口时 resize 连续触发，每次都要重采样整张画布 */
+  var rzTimer = 0;
   window.addEventListener('resize', function () {
     // resize() 内部已负责保留旧内容并贴回，
     // 之前这里的「快照 + 尺寸相同才恢复」永远不成立（尺寸一变就不等）
-    resize();
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 150);
   }, { passive: true });
   window.addEventListener('orientationchange', function () { setTimeout(function () { window.dispatchEvent(new Event('resize')); }, 240); });
 

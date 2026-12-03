@@ -158,6 +158,7 @@
     baseColor = hex;
     var lbl = document.getElementById('label');
     if (lbl) lbl.innerHTML = 'Aurora · <b>' + hex.toUpperCase() + '</b>';
+    redrawStatic();      // 暂停 / 减弱动态效果时也要立刻看到新颜色
   }
 
   var W = 0, H = 0, DPR = 1, R = 0;
@@ -195,6 +196,15 @@
     while (d > 180) d -= 360;
     while (d < -180) d += 360;
     return cur + d * 0.05;
+  }
+
+  /* 暂停 / 减弱动态效果时没有动画循环驱动，颜色过渡不会推进，
+     所以换色后直接跳到目标色并重绘一帧。 */
+  function redrawStatic() {
+    if (running || !W || !H) return;
+    for (var k = 0; k < hue.length; k++) hue[k] = targetHue[k];
+    for (var c = 0; c < 3; c++) bg[c] = targetBg[c];
+    draw();
   }
 
   function draw() {
@@ -265,10 +275,9 @@
   setBase(pk.get());
 
   /* ---------------- 配色切换 ---------------- */
-  function applyPalette(idx, silent) {
-    // 保留旧接口：随机换一组主色
+  function applyPalette() {
+    // 随机换一组主色；setBase 内部已处理「暂停时也要重绘」
     setBase(window.PaletteKit.random());
-    if (silent && !running) draw();
   }
   var pauseBtn = document.getElementById('pauseBtn');
   var ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.2"/><rect x="14" y="4" width="4" height="16" rx="1.2"/></svg>';
@@ -337,8 +346,17 @@
   });
 
   /* ---------------- 启动 ---------------- */
-  window.addEventListener('resize', resize, { passive: true });
-  window.addEventListener('orientationchange', function () { setTimeout(resize, 220); });
+  /* resize 防抖：拖动窗口/旋转屏幕时 resize 会连续触发，
+     每次都重建画布 + 重排画面会明显卡顿 */
+  var rzTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 150);
+  }, { passive: true });
+  window.addEventListener('orientationchange', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 240);
+  });
 
   resize();
   if (!reduceMotion) start();

@@ -457,12 +457,25 @@
   }
 
   /* 两个列表的刷新函数：切标签页时用得上 */
-  var refresh = { video: null, image: null };
+  var refresh = { video: null, image: null, imageAppend: null, videoAppend: null };
+
+  /* 列表内容的指纹：用来判断「数据到底变没变」。
+     切标签页时如果内容没动，就别重建列表 ——
+     重建视频列表会销毁正在播的 hls（播放进度归零），
+     重建图片列表会把已加载的图重新排一遍队（进度条清零重来）。 */
+  function sigOf(list) {
+    var s = list.length + '|';
+    for (var i = 0; i < list.length; i++) s += list[i].url + ',';
+    return s;
+  }
 
   function nameOf(url, prefix, idx) {
     var clean = url.split('?')[0].split('#')[0];
     var last = clean.split('/').pop() || '';
-    last = decodeURIComponent(last).replace(/\.[a-z0-9]+$/i, '');
+    // 文件名里有孤立 % 时 decodeURIComponent 会抛 URIError，
+    // 直接抛出会中断整批链接的处理，必须兜住
+    try { last = decodeURIComponent(last); } catch (e) { /* 保持原样 */ }
+    last = last.replace(/\.[a-z0-9]+$/i, '');
     /* 光秃秃的数字（如 .../240/240）没什么信息量，换成「图片 3」这种 */
     if (!last || /^\d+$/.test(last) || last.length < 2) last = '';
     /* OSS 上那种一串哈希文件名（uuid）当标题没意义 */
@@ -501,8 +514,7 @@
   }
 
   function copyLink(url) {
-    ToolBox.copy(url);
-    ToolBox.toast('链接已复制');
+    ToolBox.copy(url).then(function (ok) { ToolBox.toast(ok ? '链接已复制' : '复制失败，请长按手动选择'); });
   }
 
   /* ---------------- m3u8 播放 ---------------- */
@@ -594,24 +606,34 @@
       box.ta.value = '';
       ToolBox.toast('已添加 ' + n + ' 条');
       appendVideos(r.videos);
-      if (refresh.image) refresh.image();   /* 图片那边同步一下 */
+      /* 图片也可能是从视频页加进来的（自动识别扩展名）。
+         用增量追加而不是整表重建：重建会把正在加载的图片进度清零重来 */
+      if (r.images.length && refresh.imageAppend) refresh.imageAppend(r.images);
     }
     box.btnAdd.addEventListener('click', parseAdd);
     box.btnClear.addEventListener('click', function () {
-      if (!data.videos.length && !data.images.length) { ToolBox.toast('列表本来就是空的'); return; }
-      data = blank();
+      // 只清当前标签页的那一类素材：
+      // 原来直接 data = blank() 会把视频和图片一起清掉，
+      // 用户在视频页点「清空列表」，图片素材也一起消失
+      if (!data.videos.length) { ToolBox.toast('列表本来就是空的'); return; }
+      data.videos = [];
       save();
       renderList();
-      if (refresh.image) refresh.image();
-      ToolBox.toast('已清空');
+      ToolBox.toast('已清空视频素材');
     });
 
     var titleEl = el('div', { class: 'tb-card-title' });
+    var shownSig = '';  /* 当前已经画出来的列表指纹 */
     function updateTitle() { titleEl.textContent = '视频素材（' + data.videos.length + '）'; }
 
     function renderList() {
-      destroyHls();
+      shownSig = sigOf(data.videos);
+      // 顺序很重要：先清空 DOM 再销毁 hls。
+      // destroyHls 靠 media.isConnected 判断是否还在文档里，
+      // 先调用时旧 <video> 都还挂在 DOM 上 → 一个都不销毁，
+      // 紧接着 innerHTML='' 把节点摘掉，这些 hls 实例（带 Worker）就永久泄漏
       listBody.innerHTML = '';
+      destroyHls();
       listBody.appendChild(titleEl);
       updateTitle();
       if (!data.videos.length) {
@@ -619,8 +641,15 @@
         return;
       }
       data.videos.forEach(function (item) {
-        listBody.appendChild(videoCard(item, renderList));
+        listBody.appendChild(videoCard(item, renderList, false, { onRemove: removeVideoCard }));
       });
+    }
+    /* 删掉一张：只摘 DOM + 销毁它的 hls，不重建整张列表 */
+    function removeVideoCard(card) {
+      if (card && card.parentNode) card.parentNode.removeChild(card);
+      destroyHls();
+      updateTitle();
+      shownSig = sigOf(data.videos);
     }
     /* 增量添加：不动已在播的卡片 */
     function appendVideos(items) {
@@ -629,15 +658,20 @@
       var empty = listBody.querySelector('.ms-empty');
       if (empty) empty.parentNode.removeChild(empty);
       items.forEach(function (item) {
-        listBody.appendChild(videoCard(item, renderList));
+        listBody.appendChild(videoCard(item, renderList, false, { onRemove: removeVideoCard }));
       });
+      shownSig = sigOf(data.videos);
     }
-    refresh.video = renderList;
+    /* 切标签页时用：数据没变就别重建。
+       重建视频列表会把正在播的那条换掉（hls 被销毁，播放进度归零） */
+    refresh.video = function () { if (sigOf(data.videos) !== shownSig) renderList(); };
+    refresh.videoAppend = appendVideos;
     renderList();
     panel.appendChild(builtinVideosPanel());
   }
 
-  function videoCard(item, onChange, builtin) {
+  function videoCard(item, onChange, builtin, opt) {
+    opt = opt || {};
     /* 内置的那条已经在一张卡里了，别再套一层卡片（会变成套娃边框） */
     var card = el('div', {
       class: builtin ? 'ms-video-card' : 'tb-card',
@@ -705,7 +739,9 @@
       bDel.addEventListener('click', function () {
         data.videos = data.videos.filter(function (x) { return x.url !== item.url; });
         save();
-        onChange();
+        /* 只摘掉这一张卡片：重建整列表会把正在播的其它视频一起换掉 */
+        if (opt.onRemove) opt.onRemove(card);
+        else if (onChange) onChange();
       });
       bar.appendChild(bDel);
     }
@@ -871,6 +907,13 @@
            百分比仍由补间平滑追赶，两边各管各的。 */
         paint();
         if (total && done >= total) finish();
+      },
+      /* 中途删掉一张：总数跟着减，已完成数不能超过总数 */
+      remove: function () {
+        if (total > 0) total--;
+        if (done > total) done = total;
+        if (failed > total) failed = total;
+        paint();
       }
     };
   }
@@ -894,24 +937,29 @@
       box.ta.value = '';
       ToolBox.toast('已添加 ' + n + ' 条');
       appendImages(r.images);
-      if (refresh.video) refresh.video();
+      /* 视频同样可能是从图片页加进来的 */
+      if (r.videos.length && refresh.videoAppend) refresh.videoAppend(r.videos);
     });
     box.btnClear.addEventListener('click', function () {
-      if (!data.videos.length && !data.images.length) { ToolBox.toast('列表本来就是空的'); return; }
-      data = blank();
+      // 只清图片素材：
+      // 原来直接 data = blank() 会把视频素材也一起清掉，
+      // 用户在图片页点「清空列表」，视频素材也一起消失
+      if (!data.images.length) { ToolBox.toast('列表本来就是空的'); return; }
+      data.images = [];
       save();
       renderList();
-      if (refresh.video) refresh.video();
-      ToolBox.toast('已清空');
+      ToolBox.toast('已清空图片素材');
     });
 
     var titleEl = el('div', { class: 'tb-card-title' });
     var grid = el('div', { class: 'ms-grid' });
     var prog = null;    /* 用户自己的列表：空的时候不显示进度条 */
     var queue = null;   /* 整个列表共用一条串行队列 */
+    var shownSig = '';  /* 当前已经画出来的列表指纹 */
     function updateTitle() { titleEl.textContent = '图片素材（' + data.images.length + '）'; }
 
     function renderList() {
+      shownSig = sigOf(data.images);
       listBody.innerHTML = '';
       listBody.appendChild(titleEl);
       updateTitle();
@@ -933,10 +981,18 @@
       data.images.forEach(function (item) {
         grid.appendChild(imageCell(item, renderList, null, {
           queue: myQueue,
-          onSettled: function (ok) { myProg.step(ok); }
+          onSettled: function (ok) { myProg.step(ok); },
+          onRemove: removeCell
         }));
       });
       listBody.appendChild(grid);
+    }
+    /* 删掉一格：只摘 DOM，不重建整张列表 */
+    function removeCell(cell) {
+      if (cell && cell.parentNode) cell.parentNode.removeChild(cell);
+      updateTitle();
+      if (prog) prog.remove();
+      shownSig = sigOf(data.images);
     }
     /* 增量添加：已经加载好的不动，新来的接着往下排 */
     function appendImages(items) {
@@ -951,17 +1007,23 @@
       items.forEach(function (item) {
         grid.appendChild(imageCell(item, renderList, null, {
           queue: queue,
-          onSettled: function (ok) { myProg.step(ok); }
+          onSettled: function (ok) { myProg.step(ok); },
+          onRemove: removeCell
         }));
       });
+      shownSig = sigOf(data.images);
     }
-    refresh.image = renderList;
+    /* 切标签页时用：数据没变就别重建，
+       否则会把正在加载的图片进度清零重来、把已加载的图重新排一遍队 */
+    refresh.image = function () { if (sigOf(data.images) !== shownSig) renderList(); };
+    refresh.imageAppend = appendImages;
     renderList();
     panel.appendChild(builtinImagesPanel());
   }
 
   function imageCell(item, onChange, builtin, opt) {
     opt = opt || {};
+    var removed = false;   /* 这一格是否已被用户删掉 */
     var cell = el('div', { class: 'ms-cell' });
     /* src 不在这里设：走串行队列的话要等轮到它才发请求，
        免得十几张图一上来就互相抢带宽 */
@@ -987,9 +1049,14 @@
       bDel.textContent = '✕';
       bDel.addEventListener('click', function (e) {
         e.stopPropagation();
+        removed = true;
         data.images = data.images.filter(function (x) { return x.url !== item.url; });
         save();
-        onChange();
+        /* 只摘掉这一格，不重建整张列表：
+           重建会把其余已加载的图重新排一遍队（进度条清零、
+           带宽白白重来一遍），已加载好的图也会重新闪一下 */
+        if (opt.onRemove) opt.onRemove(cell);
+        else if (onChange) onChange();
       });
       act.appendChild(bDel);
     }
@@ -1008,7 +1075,8 @@
         cell.classList.add('failed');
         cap.textContent = item.name + ' · 加载失败';
       }
-      if (opt.onSettled) opt.onSettled(ok);
+      /* 已经删掉的格子不再计入进度 */
+      if (opt.onSettled && !removed) opt.onSettled(ok);
     }
 
     if (opt.queue) {
@@ -1042,7 +1110,7 @@
             img.addEventListener('error', function () {
               img.style.display = 'none';
             }, { once: true });
-            if (opt.onSettled) opt.onSettled(false);
+            if (opt.onSettled && !removed) opt.onSettled(false);
           }
         }, 8000);
         img.src = item.url;
@@ -1090,7 +1158,9 @@
       var text = BUILTIN.images.map(function (x) { return x.url; }).join('\n');
       var r = addUrls(text, 'image');
       ToolBox.toast(r.images.length ? '已加入 ' + r.images.length + ' 张' : '这些已经在你的素材里了');
-      if (refresh.image) refresh.image();
+      /* 增量追加：整表重建会把用户已加载好的图全部重新下一遍 */
+      if (r.images.length && refresh.imageAppend) refresh.imageAppend(r.images);
+      else if (refresh.image) refresh.image();
     });
     return card;
   }
@@ -1129,7 +1199,7 @@
 
   /* ---------------- 启动 ---------------- */
   function boot() {
-  ToolBox.mount(document.getElementById('tbRoot'), {
+    ToolBox.mount(document.getElementById('tbRoot'), {
       title: '素材库',
       sub: '粘贴 m3u8 / 图片链接，本地预览、复制、下载',
       storageKey: 'tb_materials_tab',
@@ -1138,7 +1208,9 @@
         { id: 'image', name: '图片素材', render: renderImages }
       ]
     });
-    /* 切走标签页时把视频停掉，别在后台一直拉流；同时刷新这一页的列表 */
+    /* 切走标签页时把视频停掉，别在后台一直拉流。
+       列表刷新交给 refresh.* 里的指纹判断：数据没变就不重建，
+       正在播的视频不会被换掉、已加载的图片也不用重下 */
     document.addEventListener('click', function (e) {
       var t = e.target;
       if (t && t.classList && t.classList.contains('tb-tab')) {

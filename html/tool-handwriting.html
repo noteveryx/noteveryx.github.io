@@ -297,6 +297,13 @@
   var inkCv = document.createElement('canvas');
   var ictx = inkCv.getContext('2d');
 
+  /* 静态层：纸底 + 格线 + 范字。这三者只在尺寸/格线/范字/深浅色变化时才变，
+     描红过程中是固定不动的，缓存下来就不用每个 pointermove 都重画一遍。 */
+  var staticCv = document.createElement('canvas');
+  var stx = staticCv.getContext('2d');
+  var staticDirty = true;
+  function markStaticDirty() { staticDirty = true; }
+
   var penColor = '#23262d';
   var widths = [1.6, 3, 6, 12];
   var wIdx = 1;
@@ -307,9 +314,15 @@
   var gridMode = 1;           // 0 无 / 1 横线 / 2 网格
   var drawing = false, last = null;
   var snaps = [];
-  var SNAP_LIMIT = 8;
+  var SNAP_LIMIT = 4;        // 全分辨率 ImageData 太大，用降采样 canvas 存
+  var SNAP_SCALE = 0.5;      // 撤销精度够用即可
 
   function resize() {
+    // 尺寸没变就别动：移动端地址栏收放 / 软键盘弹出都会触发 resize，
+    // 每次都重采样一遍笔迹会逐次变糊
+    var nw = stage.clientWidth, nh = stage.clientHeight;
+    if (nw === W && nh === H) return;
+
     // 先留住旧笔迹，避免旋转屏幕 / 调整窗口时作品被清空
     var oldCv = null, oldDpr = DPR;
     if (inkCv.width > 0 && inkCv.height > 0) {
@@ -321,7 +334,7 @@
 
     // 画布边界 = 屏幕尺寸（舞台铺满可视区）
     DPR = Math.min(window.devicePixelRatio || 1, 2);
-    W = stage.clientWidth; H = stage.clientHeight;
+    W = nw; H = nh;
     cv.width = Math.round(W * DPR);
     cv.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -334,6 +347,8 @@
       var dw = ow * k, dh = oh * k;
       ictx.drawImage(oldCv, 0, 0, ow, oh, (W - dw) / 2, (H - dh) / 2, dw, dh);
     }
+    refreshLayout();
+    staticDirty = true;
     repaint();
   }
 
@@ -407,14 +422,27 @@
      ========================================================== */
   var GRID_TOP = 86;
 
-  function bottomReserve() {
+  /* 布局缓存：底栏位置、画布位置。
+     这两个都是 getBoundingClientRect（会触发强制重排），
+     放在 pointermove 里每次都读会把手写拖成幻灯片。只在 resize/scroll 时更新。 */
+  var cvRect = { left: 0, top: 0 };
+  var reserveCache = 74;
+
+  function refreshLayout() {
+    var r = cv.getBoundingClientRect();
+    cvRect.left = r.left;
+    cvRect.top = r.top;
     var bar = document.querySelector('.bar');
-    if (!bar) return 74;
-    var r = bar.getBoundingClientRect();
+    if (!bar) { reserveCache = 74; return; }
+    var br = bar.getBoundingClientRect();
     var sr = stage.getBoundingClientRect();
     // 工具栏是屏幕固定定位，可能落在舞台之外 ——
     // 这里只算「舞台底边 → 工具栏顶边」的这段，别把工具栏高度算进格线区
-    return Math.max(0, Math.round(sr.bottom - r.top)) + 10;
+    reserveCache = Math.max(0, Math.round(sr.bottom - br.top)) + 10;
+  }
+
+  function bottomReserve() {
+    return reserveCache;
   }
 
   function gridLayout() {
@@ -666,28 +694,55 @@
   }
 
   function repaint() {
-    ctx.fillStyle = paperColor();
-    ctx.fillRect(0, 0, W, H);
-    drawGrid(ctx);
-    drawGuide(ctx);
+    if (staticDirty) buildStatic();
+    ctx.drawImage(staticCv, 0, 0, W, H);
     ctx.drawImage(inkCv, 0, 0, W, H);
+  }
+
+  /* 重建静态层（纸底 + 格线 + 范字）：只在这些内容变化时才跑一次 */
+  function buildStatic() {
+    staticDirty = false;
+    if (staticCv.width !== cv.width || staticCv.height !== cv.height) {
+      staticCv.width = cv.width;
+      staticCv.height = cv.height;
+    }
+    stx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    stx.clearRect(0, 0, W, H);
+    stx.fillStyle = paperColor();
+    stx.fillRect(0, 0, W, H);
+    drawGrid(stx);
+    drawGuide(stx);
   }
 
   function pushSnap() {
     if (snaps.length >= SNAP_LIMIT) snaps.shift();
-    snaps.push(ictx.getImageData(0, 0, inkCv.width, inkCv.height));
+    // 快照存成降采样后的 canvas，而不是全分辨率 ImageData：
+    // 1440×900 @DPR2 的单张 ImageData 约 20MB，8 张就是 166MB，
+    // 移动端 Safari 很容易因此被系统杀进程
+    var w = Math.max(1, Math.round(inkCv.width * SNAP_SCALE));
+    var h = Math.max(1, Math.round(inkCv.height * SNAP_SCALE));
+    var sc = document.createElement('canvas');
+    sc.width = w; sc.height = h;
+    sc.getContext('2d').drawImage(inkCv, 0, 0, w, h);
+    snaps.push(sc);
   }
 
   function undo() {
     var s = snaps.pop();
     if (!s) return;
-    ictx.putImageData(s, 0, 0);
+    // 快照是降采样的 canvas，要按当前画布尺寸缩放回去；
+    // putImageData 写的是设备像素且忽略 DPR 变换，直接贴会错位
+    ictx.save();
+    ictx.setTransform(1, 0, 0, 1, 0, 0);
+    ictx.clearRect(0, 0, inkCv.width, inkCv.height);
+    ictx.drawImage(s, 0, 0, s.width, s.height, 0, 0, inkCv.width, inkCv.height);
+    ictx.restore();
     repaint();
   }
 
   function pos(e) {
-    var r = cv.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    // 用缓存的画布位置，避免每次 pointermove 都读 getBoundingClientRect
+    return { x: e.clientX - cvRect.left, y: e.clientY - cvRect.top };
   }
 
   function strokeTo(x1, y1, x2, y2) {
@@ -806,6 +861,7 @@
       b.classList.toggle('on', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
     });
+    staticDirty = true;
     repaint();
   }
 
@@ -903,6 +959,7 @@
       setGrid(3);
     }
     closeTrace();
+    staticDirty = true;
     repaint();
     var h = document.getElementById('hint');
     if (h) {
@@ -915,6 +972,7 @@
   if (traceClear) traceClear.addEventListener('click', function (e) {
     e.stopPropagation();
     guide = null;
+    staticDirty = true;
     repaint();
   });
 
@@ -939,6 +997,7 @@
       penColor = savedPen;
       savedPen = null;
     }
+    staticDirty = true;      // 深浅纸色变了，格线与范字颜色也跟着变
     repaint();
   });
 
@@ -1063,8 +1122,15 @@
   window.addEventListener('resize', resize, { passive: true });
   window.addEventListener('orientationchange', function () { setTimeout(resize, 240); });
   window.addEventListener('resize', function () {
+    refreshLayout();      // 画布尺寸没变但位置变了（移动端地址栏收放）时也要更新缓存
     if (gridPop && !gridPop.hidden) placePop();
     if (tracePop && !tracePop.hidden) placeTrace();
+  }, { passive: true });
+  /* 页面滚动会改变画布在视口中的位置，缓存的坐标要跟着更新 */
+  window.addEventListener('scroll', function () {
+    refreshLayout();
+    staticDirty = true;
+    repaint();
   }, { passive: true });
 
   var pk = window.PaletteKit.mount(document.getElementById('pk'), {

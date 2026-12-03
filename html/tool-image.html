@@ -155,10 +155,15 @@
     function showOriginal() {
       markPreview();
       var w = state.img.naturalWidth, h = state.img.naturalHeight;
-      canvas.width = w; canvas.height = h;
+      /* 预览画布只用于显示，CSS 已经用 max-width 缩放。
+         按原图尺寸分配显存会为一张 8000×6000 的图吃掉近 200MB，
+         这里按比例缩到 PREVIEW_MAX，原图尺寸仍然在下方文字里如实标出 */
+      var k = Math.min(1, PREVIEW_MAX / Math.max(w, h));
+      var dw = Math.max(1, Math.round(w * k)), dh = Math.max(1, Math.round(h * k));
+      canvas.width = dw; canvas.height = dh;
       var ctx = canvas.getContext('2d');
       ctx.imageSmoothingQuality = 'high';
-      drawTo(ctx, w, h);
+      drawTo(ctx, dw, dh);
       setMeta('原图 <b>' + state.w + '×' + state.h + '</b> · 文件 <b>' +
         ToolBox.fmtBytes(state.file.size) + '</b>' +
         (w > MAX_EDGE || h > MAX_EDGE ? ' · 边长超过 ' + MAX_EDGE + '，处理时已等比缩小' : ''));
@@ -191,9 +196,18 @@
     paramBody.addEventListener('input', schedulePreview);
     paramBody.addEventListener('change', schedulePreview);
 
+    var imgSeq = 0;      // 图片加载序号：用于丢弃过期的异步结果
+
     function handle(file) {
       if (!file) return;
+      var my = ++imgSeq;
       ToolBox.readImage(file).then(function (r) {
+        // 竞态保护：先选 20MB 大图再选小图时，小图通常先解码完成，
+        // 大图的 Promise 后到会把状态覆盖回旧图
+        if (my !== imgSeq) { URL.revokeObjectURL(r.url); return; }
+        // 换图时释放上一张的 Blob URL，否则连续上传会持续占用内存
+        if (state.url) { URL.revokeObjectURL(state.url); state.url = null; }
+        state.url = r.url;
         state.img = r.img;
         state.file = file;
         state.w = r.w;
@@ -222,11 +236,17 @@
     });
     fileInput.addEventListener('change', function () {
       if (fileInput.files && fileInput.files[0]) handle(fileInput.files[0]);
+      // 清空 value：否则选 A → 选 B → 再选 A 不会触发 change
+      fileInput.value = '';
     });
 
     btnRun.addEventListener('click', function () {
       if (!state.img) { ToolBox.toast('请先选择图片'); return; }
       btnRun.disabled = true;
+      /* 上一次的结果先作废：否则这次处理失败时，「下载结果」还能下载到
+         上一次的旧文件，用户会以为下载到的是这次的产物 */
+      lastBlob = null;
+      btnSave.disabled = true;
       result.textContent = '处理中…';
       Promise.resolve()
         .then(function () { return opts.run(state, canvas); })
@@ -296,6 +316,12 @@
         var cv = workCanvas(state.img, MAX_EDGE).cv;
         var ctx = cv.getContext('2d');
         ctx.imageSmoothingQuality = 'high';
+        /* JPEG 没有透明通道，直接 drawImage 会把透明区域编码成纯黑。
+           先铺一层白底再画，避免 PNG 转 JPEG 时背景意外变黑 */
+        if (mime === 'image/jpeg') {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, cv.width, cv.height);
+        }
         ctx.drawImage(state.img, 0, 0, cv.width, cv.height);
 
         if (mime === 'image/png') {
@@ -356,6 +382,10 @@
       var cv = workCanvas(state.img, maxEdge || MAX_EDGE).cv;
       var ctx = cv.getContext('2d');
       var bg = bgSel.value;
+      /* JPEG 没有透明通道：选了「保持透明」也要铺白底，
+         否则透明区域会被编码成纯黑，肉眼看就是背景突然变黑了 */
+      var jpeg = mimeSel.value === 'image/jpeg';
+      if (jpeg && bg === '#transparent') bg = '#ffffff';
       if (bg !== '#transparent') {
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, cv.width, cv.height);
@@ -372,12 +402,14 @@
       run: function (state) {
         var mime = mimeSel.value;
         var cv = paintConvert(state, MAX_EDGE);
+        var forced = mime === 'image/jpeg' && bgSel.value === '#transparent';
         return encode(cv, mime, (parseInt(q.value, 10) || 90) / 100).then(function (blob) {
           return {
             blob: blob,
             text: '已转为 <b>' + mime.split('/')[1].toUpperCase() + '</b><br>原 <b>' +
               ToolBox.fmtBytes(state.file.size) + '</b> → 输出 <b>' + ToolBox.fmtBytes(blob.size) + '</b>' +
-              '<br>尺寸 ' + cv.width + '×' + cv.height
+              '<br>尺寸 ' + cv.width + '×' + cv.height +
+              (forced ? '<br><span style="color:#d97706">JPEG 不支持透明通道，透明区域已按白色填充</span>' : '')
           };
         });
       }
@@ -719,7 +751,11 @@
         ctx.fillStyle = bgv;
         ctx.fillRect(0, 0, out, out);
       }
-      ctx.drawImage(src, sx, sy, cw, ch, ox, oy, box, box);
+      /* 源图不是正方形时按比例 contain 居中，
+         直接 drawImage 到 box×box 会把图拉伸变形 */
+      var k = Math.min(box / cw, box / ch);
+      var dw = cw * k, dh = ch * k;
+      ctx.drawImage(src, sx, sy, cw, ch, ox + (box - dw) / 2, oy + (box - dh) / 2, dw, dh);
       ctx.restore();
       return cv;
     }

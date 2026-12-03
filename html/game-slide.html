@@ -171,10 +171,13 @@
 
   function checkWin() {
     if (won) return;
+    // 空格必须在最后一格：原实现遇到空格就 continue，导致空格在中间也能判赢
+    //（例如 3×3 的 [1,_,3,4,5,6,7,8,2] 会误判为已拼好）
     for (var i = 0; i < N * N - 1; i++) {
-      if (board[i] < 0) continue;
+      if (board[i] < 0) return;
       if (tiles[board[i]].v !== i + 1) return;
     }
+    if (board[N * N - 1] !== -1) return;
     won = true;
     api.sound('win');
     api.setScore(moves);

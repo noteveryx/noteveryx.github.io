@@ -277,13 +277,16 @@ window.__TK_NO_PAGE_UI__ = true;</script>
     btnCopy = el('button', { class: 'tb-btn sm', type: 'button', text: '复制译文' });
     btnCopy.addEventListener('click', function () {
       if (!out.textContent) { ToolBox.toast('还没有译文'); return; }
-      ToolBox.copy(out.textContent);
-      ToolBox.toast('已复制译文');
+      ToolBox.copy(out.textContent).then(function (ok) { ToolBox.toast(ok ? '已复制译文' : '复制失败，请长按手动选择'); });
     });
     act.appendChild(btnCopy);
 
     btnClear = el('button', { class: 'tb-btn sm ghost', type: 'button', text: '清空' });
     btnClear.addEventListener('click', function () {
+      // 清空必须中止进行中的翻译 + 取消排队的自动翻译，
+      // 否则旧译文会在稍后被写回输出框并写进历史记录
+      abortPending();
+      clearTimeout(autoTimer);
       input.value = '';
       out.textContent = '';
       meta.textContent = '';
@@ -331,6 +334,7 @@ window.__TK_NO_PAGE_UI__ = true;</script>
   }
 
   /* ---------------- 语种下拉 ---------------- */
+  var ddBound = false;   /* document 级监听只绑一次 */
   function fillDD() {
     ddPanel.textContent = '';
     LANGS.forEach(function (l) {
@@ -345,6 +349,11 @@ window.__TK_NO_PAGE_UI__ = true;</script>
       });
       ddPanel.appendChild(it);
     });
+    /* 这两个监听挂在 document 上：如果 fillDD 被调用多次，
+       同一个点击会被处理多次（关面板之外还会连带触发别的逻辑），
+       所以只绑一次 */
+    if (ddBound) return;
+    ddBound = true;
     document.addEventListener('click', function (e) {
       if (!ddPanel.hidden && !ddPanel.contains(e.target) && e.target !== ddBtn && !ddBtn.contains(e.target)) ddPanel.hidden = true;
     });
@@ -408,6 +417,8 @@ window.__TK_NO_PAGE_UI__ = true;</script>
   }
 
   /* ---------------- 翻译主流程 ---------------- */
+  var reqSeq = 0;              // 请求序号：用于丢弃过期的翻译结果
+
   function syncReady() {
     if (!btnGo) return;
     btnGo.disabled = !T;
@@ -417,11 +428,19 @@ window.__TK_NO_PAGE_UI__ = true;</script>
 
   function doTranslate() {
     if (!T) { syncReady(); return; }
+    // 手动翻译 / 切换语种都要作废已排队的自动翻译，避免重复发两次请求
+    clearTimeout(autoTimer);
     var src = input.value.trim();
-    if (!src) { out.textContent = ''; meta.textContent = ''; updateCount(); return; }
+    if (!src) {
+      // 输入被清空：必须中止进行中的翻译，否则旧译文会被写回输出框
+      abortPending();
+      out.textContent = ''; meta.textContent = ''; updateCount();
+      return;
+    }
 
     /* 中文 → 中文 没有意义，直接原样返回 */
     if (target === LOCAL && cjkRatio(src) > 0.5) {
+      abortPending();
       out.textContent = src;
       lastResult = src;
       meta.textContent = '源文已是大段中文，无需翻译';
@@ -437,7 +456,9 @@ window.__TK_NO_PAGE_UI__ = true;</script>
     out.classList.add('tt-out-loading');
     meta.textContent = '翻译中…';
 
+    var my = ++reqSeq;
     var mo = new MutationObserver(function () {
+      if (my !== reqSeq) return;      // 已被更新的请求取代
       var txt = holder.textContent;
       if (txt && txt !== src) finish(txt);
     });
@@ -453,6 +474,12 @@ window.__TK_NO_PAGE_UI__ = true;</script>
       if (T.node && typeof T.node.delete === 'function') T.node.delete(holder);
       T.to = target;       /* 直接指定目标语种，不走 changeLanguage，不污染跨页面记忆 */
       T.execute([holder]); /* 只翻译工作节点这一个元素 */
+      /* 译文可能与原文完全一致（英文→英文、数字、URL、专有名词），
+         此时 MutationObserver 永远不会触发 → 只能等 12 秒超时。
+         加一个短兜底：文本没变就按「无需翻译」完成。 */
+      pending.noopTimer = setTimeout(function () {
+        if (pending && pending.src === src && holder.textContent === src) finish(src);
+      }, 1500);
     } catch (e) {
       fail('翻译执行异常');
     }
@@ -462,14 +489,15 @@ window.__TK_NO_PAGE_UI__ = true;</script>
     if (!pending) return;
     try { if (pending.mo) pending.mo.disconnect(); } catch (e) { }
     clearTimeout(pending.timer);
+    if (pending.noopTimer) clearTimeout(pending.noopTimer);
     pending = null;
     if (out) out.classList.remove('tt-out-loading');
   }
 
   function finish(txt) {
     var p = pending;
-    abortPending();
     if (!p) return;
+    abortPending();
     lastResult = txt;
     out.textContent = txt;
     /* 从翻译队列读出识别到的源语种 */
@@ -495,6 +523,7 @@ window.__TK_NO_PAGE_UI__ = true;</script>
     if (!p.tried) {
       p.tried = true;
       clearTimeout(p.timer);
+      if (p.noopTimer) { clearTimeout(p.noopTimer); p.noopTimer = 0; }
       try { if (p.mo) p.mo.disconnect(); } catch (e) { }
       meta.textContent = '首选通道无响应，切换备用通道…';
       var mo = new MutationObserver(function () {
@@ -505,11 +534,19 @@ window.__TK_NO_PAGE_UI__ = true;</script>
       p.mo = mo;
       p.timer = setTimeout(function () { fail(msg); }, 12000);
       try {
-        T.service.use('translate.service');
-        if (T.node && typeof T.node.delete === 'function') T.node.delete(holder);
-        holder.textContent = p.src;
-        T.to = p.to;
-        T.execute([holder]);
+        /* service.use() 在 translate.js 里可能返回一个 Promise
+           （备用服务脚本是按需加载的）。不 await 就直接 execute，
+           翻译请求会用上还没切换好的通道，照样失败。
+           用 Promise.resolve 包一层：同步返回时行为不变，异步返回时等它完成。 */
+        Promise.resolve(T.service.use('translate.service')).then(function () {
+          if (!pending || pending !== p) return;   /* 期间已经换请求了 */
+          try {
+            if (T.node && typeof T.node.delete === 'function') T.node.delete(holder);
+            holder.textContent = p.src;
+            T.to = p.to;
+            T.execute([holder]);
+          } catch (e) { fail('翻译执行异常'); }
+        }).catch(function () { fail('翻译执行异常'); });
       } catch (e) { fail('翻译执行异常'); }
       return;
     }
@@ -539,13 +576,27 @@ window.__TK_NO_PAGE_UI__ = true;</script>
   function addHistory(src, res, to) {
     var h = getHistory();
     h = h.filter(function (x) { return !(x.s === src && x.t === to); });
+    /* 存完整原文，不要截断：
+       历史条目点开是要把原文放回输入框的，截断了就再也拿不回完整内容
+       （只能看到前 400 字，后面的直接丢了）。
+       展示层已经有单行省略号，这里存全量即可。 */
     h.unshift({
-      s: src.length > 400 ? src.slice(0, 400) + '…' : src,
-      r: res.length > 400 ? res.slice(0, 400) + '…' : res,
+      s: src,
+      r: res,
       t: to, d: Date.now()
     });
     if (h.length > 20) h.length = 20;
-    storeSet(KEY_HIST, JSON.stringify(h));
+    /* localStorage 有容量上限（约 5MB），20 条长文本可能撑爆。
+       storeSet 内部吞了异常，写失败也看不出来，
+       这里直接用 localStorage 写并捕获异常：写不进去就丢掉最老的一条再试。 */
+    while (h.length > 0) {
+      try {
+        localStorage.setItem(KEY_HIST, JSON.stringify(h));
+        break;
+      } catch (e) {
+        h.pop();          /* 丢掉最老的一条再试 */
+      }
+    }
     renderHistory();
   }
   function fmtTime(ts) {
@@ -564,8 +615,13 @@ window.__TK_NO_PAGE_UI__ = true;</script>
     h.forEach(function (x, idx) {
       var it = el('div', { class: 'tt-h-item', role: 'button', tabindex: '0', title: '点击载入这条记录' });
       var main = el('div', { class: 'tt-h-main' });
-      main.appendChild(el('div', { class: 'tt-h-src', text: x.s }));
-      main.appendChild(el('div', { class: 'tt-h-res', text: x.r }));
+      /* 存的是完整文本，hover 时用 title 显示全文（列表本身是单行省略号） */
+      var srcEl = el('div', { class: 'tt-h-src', text: x.s });
+      srcEl.title = x.s;
+      var resEl = el('div', { class: 'tt-h-res', text: x.r });
+      resEl.title = x.r;
+      main.appendChild(srcEl);
+      main.appendChild(resEl);
       main.appendChild(el('div', { class: 'tt-h-meta', text: langName(x.t) + ' · ' + fmtTime(x.d) }));
       it.appendChild(main);
       var del = el('button', { class: 'tt-h-del', type: 'button', 'aria-label': '删除这条记录', text: '✕' });
@@ -578,11 +634,20 @@ window.__TK_NO_PAGE_UI__ = true;</script>
       });
       it.appendChild(del);
       function load() {
+        abortPending();
         input.value = x.s;
         out.textContent = x.r;
         lastResult = x.r;
-        meta.textContent = langName(x.t) + '（来自历史）';
+        // 恢复该记录的目标语种，否则点「翻译」会按当前语种重译，
+        // 而 meta 却显示历史语种，容易误解
+        if (x.t && x.t !== target) {
+          target = x.t;
+          storeSet(KEY_TO, target);
+          syncTargetUI();
+        }
+        // updateCount() 会改写 meta，所以先让它跑完再写历史提示
         updateCount();
+        meta.textContent = langName(x.t) + '（来自历史）';
         input.focus();
       }
       it.addEventListener('click', load);

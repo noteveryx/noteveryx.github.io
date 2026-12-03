@@ -48,8 +48,7 @@
       set: function (t) { out.textContent = t; },
       copy: function () {
         if (!out.textContent) { ToolBox.toast('没有可复制的内容'); return; }
-        ToolBox.copy(out.textContent);
-        ToolBox.toast('已复制');
+        ToolBox.copy(out.textContent).then(function (ok) { ToolBox.toast(ok ? '已复制' : '复制失败，请长按手动选择'); });
       }
     };
   }
@@ -120,15 +119,24 @@
     '、': ',', '（': '(', '）': ')', '【': '[', '】': ']', '《': '<', '》': '>',
     '“': '"', '”': '"', '‘': "'", '’': "'", '—': '-', '～': '~', '·': '.'
   };
+  // 直引号不能逐字符映射（无法区分开引号/闭引号），改用成对替换
   var EN2CN = {
     ',': '，', '.': '。', '?': '？', '!': '！', ';': '；', ':': '：',
     '(': '（', ')': '）', '[': '【', ']': '】', '<': '《', '>': '》',
-    '"': '"', "'": "'", '~': '～'
+    '~': '～'
   };
   function mapPunct(s, table) {
-    return String(s).replace(/[，。？！；：、（）【】《》""''—～·,.\?!;:\(\)\[\]<>"'~]/g, function (ch) {
+    // 字符类必须包含弯引号（U+201C/201D/2018/2019），
+    // 否则「中文标点 → 英文」根本不会转换弯引号
+    return String(s).replace(/[，。？！；：、（）【】《》“”‘’—～·,.\?!;:\(\)\[\]<>"'~]/g, function (ch) {
       return table[ch] || ch;
     });
+  }
+  // 英文 → 中文：直引号成对替换成中文弯引号
+  function enQuoteToCn(s) {
+    return String(s)
+      .replace(/"([^"]*)"/g, '“$1”')
+      .replace(/'([^']*)'/g, '‘$1’');
   }
 
   /* ==========================================================
@@ -165,7 +173,9 @@
 
     var fns = {
       dedupe: function (lines) {
-        var seen = {}, out = [];
+        // 用无原型对象：普通 {} 会让 'toString' / 'constructor' 这类行
+        // 命中 Object.prototype 上的同名属性，被误判为「已存在」而整行丢失
+        var seen = Object.create(null), out = [];
         lines.forEach(function (l) {
           var k = l.trim();
           if (!k) return;
@@ -216,7 +226,7 @@
       multiSpace: function (s) { return s.replace(/[ \t]{2,}/g, ' '); },
       noSpaceNL: function (s) { return s.replace(/[ \t]+$/gm, ''); },
       cn2en: function (s) { return mapPunct(s, CN2EN); },
-      en2cn: function (s) { return mapPunct(s, EN2CN); },
+      en2cn: function (s) { return enQuoteToCn(mapPunct(s, EN2CN)); },
       toHalf: toHalf,
       toFull: toFull,
       stripTag: function (s) { return s.replace(/<[^>]*>/g, ''); },
@@ -297,7 +307,9 @@
       });
 
       // 高频词（中文按 2-gram、英文按单词）
-      var freq = {};
+      // 用无原型对象：普通 {} 会让 'constructor' / 'toString' 拿到继承属性，
+      // 计数变成字符串，最终被 filter 掉
+      var freq = Object.create(null);
       var cnSeg = (s.match(/[一-龥]+/g) || []).join('');
       for (var i = 0; i + 2 <= cnSeg.length; i++) {
         var g = cnSeg.substr(i, 2);
@@ -404,8 +416,7 @@
     btnGen.addEventListener('click', generate);
     btnCopy.addEventListener('click', function () {
       if (!out.textContent) { ToolBox.toast('请先生成'); return; }
-      ToolBox.copy(out.textContent);
-      ToolBox.toast('已复制');
+      ToolBox.copy(out.textContent).then(function (ok) { ToolBox.toast(ok ? '已复制' : '复制失败，请长按手动选择'); });
     });
     len.addEventListener('change', generate);
     opts.forEach(function (o) { o.el.addEventListener('change', generate); });

@@ -289,15 +289,27 @@
     return lines;
   }
 
-  /* 字号自适应：从大到小试到放得下 */
+  /* 字号自适应：从大到小试到放得下
+     结果做一层记忆化：同样的文字 + 版面参数直接复用，
+     免得每次改落款都把字号从头试一遍（每轮都要逐字 measureText）。 */
+  var fitCache = {};
   function fitLines(text, maxW, maxH, startSize, lineH, weight, family) {
+    var key = text + '|' + maxW + '|' + maxH + '|' + startSize + '|' + lineH + '|' + weight + '|' + family;
+    var hit = fitCache[key];
+    if (hit) return hit;
     var size;
     for (size = startSize; size >= 22; size -= 3) {
       var font = weight + ' ' + size + 'px ' + family;
       var lines = wrapText(text, maxW, font);
-      if (lines.length * size * lineH <= maxH) return { size: size, lines: lines, font: font };
+      if (lines.length * size * lineH <= maxH) {
+        var res = { size: size, lines: lines, font: font };
+        fitCache[key] = res;
+        return res;
+      }
     }
-    return { size: 22, lines: wrapText(text, maxW, weight + ' 22px ' + family), font: weight + ' 22px ' + family };
+    var last = { size: 22, lines: wrapText(text, maxW, weight + ' 22px ' + family), font: weight + ' 22px ' + family };
+    fitCache[key] = last;
+    return last;
   }
 
   function plain(q) { return typeof q === 'string' ? q : (q && q.text) || ''; }
@@ -504,11 +516,17 @@
     value: plain(QUOTES[0] || ''),
     placeholder: '或者自己写一句…',
     okText: '用这句',
+    // 允许清空输入框：清空后回到默认句子，而不是让输入框卡住不响应
+    allowEmpty: true,
     onChange: function (text, meta) {
-      state.text = meta && meta.custom ? text : '';
-      if (!meta || !meta.custom) {
-        for (var i = 0; i < QUOTES.length; i++) {
-          if (plain(QUOTES[i]) === text) { state.qIdx = i; break; }
+      if (meta && meta.custom) {
+        state.text = text;                 // 自己写的句子优先
+      } else {
+        state.text = '';                   // 回到内置句子
+        if (text) {
+          for (var i = 0; i < QUOTES.length; i++) {
+            if (plain(QUOTES[i]) === text) { state.qIdx = i; break; }
+          }
         }
       }
       render();

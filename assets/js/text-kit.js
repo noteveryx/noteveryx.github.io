@@ -125,7 +125,19 @@
 
     function commit() {
       var v = input.value.trim();
-      if (!v) { input.focus(); return; }
+      if (!v) {
+        // 允许空提交（opts.allowEmpty）：用户主动清空输入框时，
+        // 通知外部「回到默认内容」，而不是把输入框原样留着什么都不发生
+        if (opts.allowEmpty) {
+          current = '';
+          isCustom = false;
+          sync();
+          emit();
+        } else {
+          input.focus();
+        }
+        return;
+      }
       current = v;
       isCustom = true;
       sync();
@@ -148,8 +160,12 @@
       // 用户正在输入时不要覆盖输入框：
       // 提交过一次自定义后 isCustom 会一直是 true，
       // 之后任何一次 sync() 都会把用户新输入的字冲掉
-      if (isCustom && document.activeElement !== input && input.value.trim() !== current) {
-        input.value = current;
+      if (document.activeElement !== input && input.value.trim() !== current) {
+        if (isCustom) {
+          input.value = current;        // 提交过自定义后，回到最后一次提交的内容
+        } else if (input.value) {
+          input.value = '';               // 切回内置句子：输入框里残留的自定义文字清掉
+        }
       }
     }
 

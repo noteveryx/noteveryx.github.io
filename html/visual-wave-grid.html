@@ -360,7 +360,8 @@
   });
 
   /* 调色板：选什么色，点阵就是什么色 */
-  var pk = window.PaletteKit.mount(document.getElementById('pk'), {
+  var pkEl = document.getElementById('pk');
+  var pk = window.PaletteKit.mount(pkEl, {
     value: '#635bff',
     onChange: function (c) {
       userAccent = c;
@@ -368,11 +369,28 @@
       if (!running) render();
     }
   });
-  userAccent = pk.get();
-  accent = userAccent;
+  /* 只有用户真的在调色板里选过色（本地存过值），才不再跟随主题。
+     否则初始化时直接 pk.get() 会把 userAccent 填成默认值，
+     导致 readColors() 里的主题色永远不生效。 */
+  var pkKey = 'pk_' + ((pkEl && pkEl.getAttribute('data-pk')) || 'pk');
+  var pkSaved = null;
+  try { pkSaved = localStorage.getItem(pkKey); } catch (e) { }
+  if (pkSaved && pk.get()) {
+    userAccent = pk.get();
+    accent = userAccent;
+  }
 
-  window.addEventListener('resize', resize, { passive: true });
-  window.addEventListener('orientationchange', function () { setTimeout(resize, 220); });
+  /* resize 防抖：拖动窗口/旋转屏幕时 resize 会连续触发，
+     每次都重建画布 + 重排画面会明显卡顿 */
+  var rzTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 150);
+  }, { passive: true });
+  window.addEventListener('orientationchange', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 240);
+  });
 
   resize();
   readColors();

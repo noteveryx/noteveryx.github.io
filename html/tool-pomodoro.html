@@ -202,6 +202,8 @@
     round: 0,
     endAt: 0
   };
+  var skipped = false;      // 本轮是否被「跳过」——跳过不计入番茄统计
+  var nextTimer = 0;        // 自动开始下一个阶段的定时器，手动操作时必须清掉
 
   function boot() {
     ToolBox.mount(document.getElementById('tbRoot'), {
@@ -409,8 +411,10 @@
       state.running = false;
       ding();
       var wasFocus = state.phase === 'focus';
+      var wasSkipped = skipped;
+      skipped = false;
 
-      if (wasFocus) {
+      if (wasFocus && !wasSkipped) {
         state.round++;
         stats.count++;
         stats.minutes += cfg.focus;
@@ -418,14 +422,19 @@
         var today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
         stats.days[today] = (stats.days[today] || 0) + 1;
         saveStats();
+      } else if (wasFocus && wasSkipped) {
+        // 跳过：不算完成一个番茄，但轮次照常推进，避免卡在同一轮
+        state.round++;
       }
 
       state.phase = wasFocus ? (state.round % 4 === 0 ? 'long' : 'short') : 'focus';
       state.total = cfg[state.phase] * 60;
       state.left = state.total;
 
-      ToolBox.toast(wasFocus ? '专注完成，休息一下' : '休息结束，继续加油');
-      if (cfg.notify && 'Notification' in window && Notification.permission === 'granted') {
+      ToolBox.toast(wasSkipped
+        ? '已跳过本次专注'
+        : (wasFocus ? '专注完成，休息一下' : '休息结束，继续加油'));
+      if (!wasSkipped && cfg.notify && 'Notification' in window && Notification.permission === 'granted') {
         try {
           new Notification(wasFocus ? '专注完成' : '休息结束', {
             body: wasFocus ? '已经专注了 ' + cfg.focus + ' 分钟，起来活动一下' : '回到工作吧'
@@ -433,12 +442,26 @@
         } catch (e) { }
       }
       render();
-      if (cfg.autoStart) setTimeout(start, 1200);
+      if (cfg.autoStart) {
+        clearTimeout(nextTimer);
+        nextTimer = setTimeout(start, 1200);
+      }
     }
 
-    btnStart.addEventListener('click', function () { state.running ? pause() : start(); });
-    btnReset.addEventListener('click', reset);
+    btnStart.addEventListener('click', function () {
+      clearTimeout(nextTimer);
+      skipped = false;
+      state.running ? pause() : start();
+    });
+    btnReset.addEventListener('click', function () {
+      clearTimeout(nextTimer);
+      skipped = false;
+      reset();
+    });
     btnSkip.addEventListener('click', function () {
+      clearTimeout(nextTimer);
+      // 标记为跳过：complete() 据此不计入番茄统计
+      skipped = true;
       state.left = 1;
       state.endAt = Date.now() + 1000;
       state.running = true;

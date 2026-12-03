@@ -101,7 +101,10 @@
     rgb = window.PaletteKit.hex2rgb(hex) || rgb;
     var lbl = document.getElementById('label');
     if (lbl) lbl.innerHTML = 'Noise · <b>' + hex.toUpperCase() + '</b>';
-    generate();
+    if (!fieldReady) { generate(); return; }   // 还没生成过，先把噪声场算出来
+    // 只换色，不重算噪声场
+    recolor();
+    paint();
   }
 
   function makeGrid() {
@@ -142,35 +145,70 @@
   var buf = document.createElement('canvas');
   var bctx = buf.getContext('2d');
 
-  function generate() {
-    makeGrid();
-    buf.width = GW; buf.height = GH;
-    var img = bctx.createImageData(GW, GH);
-    var d = img.data;
-    var hsl = window.PaletteKit.rgb2hsl(rgb.r, rgb.g, rgb.b);
+  /* 噪声场缓存：fbm 的结果与颜色无关，换色时不必重算。
+     调色板拖动时 onChange 会连发几十次，每次都重算 320×200 的分形噪声非常卡。 */
+  var field = new Float32Array(GW * GH);
+  var fieldReady = false;
 
+  function computeField() {
     for (var y = 0; y < GH; y++) {
       for (var x = 0; x < GW; x++) {
         var n = fbm(x / GW * scale, y / GH * scale);
         // 加一点边缘暗角
         var dx = x / GW - 0.5, dy = y / GH - 0.5;
         var vig = 1 - Math.min(1, Math.sqrt(dx * dx + dy * dy) * 1.5) * 0.55;
-        n = Math.pow(Math.max(0, Math.min(1, n * vig)), 1.25);
-
-        var hue = (hsl.h + (n - 0.5) * 90 + 360) % 360;
-        var c = window.PaletteKit.hsl2rgb(hue, Math.min(1, hsl.s * (0.5 + n * 0.9)), Math.min(0.96, n * 0.85 + 0.04));
-        var i = (y * GW + x) * 4;
-        d[i] = c.r; d[i + 1] = c.g; d[i + 2] = c.b; d[i + 3] = 255;
+        field[y * GW + x] = Math.pow(Math.max(0, Math.min(1, n * vig)), 1.25);
       }
     }
+  }
+
+  /* 按当前主色把噪声场映射成像素（换色时只走这一条路径） */
+  function recolor() {
+    if (buf.width !== GW || buf.height !== GH) { buf.width = GW; buf.height = GH; }
+    var img = bctx.createImageData(GW, GH);
+    var d = img.data;
+    var hsl = window.PaletteKit.rgb2hsl(rgb.r, rgb.g, rgb.b);
+    for (var i = 0, p = 0; i < field.length; i++, p += 4) {
+      var n = field[i];
+      var hue = (hsl.h + (n - 0.5) * 90 + 360) % 360;
+      var c = window.PaletteKit.hsl2rgb(hue, Math.min(1, hsl.s * (0.5 + n * 0.9)), Math.min(0.96, n * 0.85 + 0.04));
+      d[p] = c.r; d[p + 1] = c.g; d[p + 2] = c.b; d[p + 3] = 255;
+    }
     bctx.putImageData(img, 0, 0);
+  }
+
+  function generate() {
+    makeGrid();
+    computeField();
+    fieldReady = true;
+    recolor();
     paint();
+  }
+
+  /* 颗粒层：生成一次小尺寸噪点贴图，之后用 pattern 平铺。
+     原来每次 paint 都画 2600 个 fillRect，换色/改尺寸时白白重画。 */
+  var grainCv = document.createElement('canvas');
+  var grainPat = null;
+  function makeGrain() {
+    var S = 128;
+    grainCv.width = S; grainCv.height = S;
+    var g = grainCv.getContext('2d');
+    g.clearRect(0, 0, S, S);
+    g.globalAlpha = 0.05;
+    for (var i = 0; i < 900; i++) {
+      g.fillStyle = Math.random() > 0.5 ? '#fff' : '#000';
+      g.fillRect(Math.random() * S, Math.random() * S, 1.4, 1.4);
+    }
+    g.globalAlpha = 1;
+    grainPat = ctx.createPattern(grainCv, 'repeat');
   }
 
   function paint() {
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    cv.width = Math.round(W * dpr);
-    cv.height = Math.round(H * dpr);
+    var nw = Math.round(W * dpr), nh = Math.round(H * dpr);
+    if (cv.width !== nw || cv.height !== nh) {
+      cv.width = nw; cv.height = nh;
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -180,12 +218,10 @@
     ctx.drawImage(buf, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh);
 
     // 细腻颗粒
-    ctx.globalAlpha = 0.05;
-    for (var i = 0; i < 2600; i++) {
-      ctx.fillStyle = Math.random() > 0.5 ? '#fff' : '#000';
-      ctx.fillRect(Math.random() * cv.width, Math.random() * cv.height, 1.4, 1.4);
-    }
+    if (!grainPat) makeGrain();
     ctx.globalAlpha = 1;
+    ctx.fillStyle = grainPat;
+    ctx.fillRect(0, 0, cv.width, cv.height);
   }
 
   function resize() {
@@ -234,8 +270,17 @@
   });
   wake();
 
-  window.addEventListener('resize', resize, { passive: true });
-  window.addEventListener('orientationchange', function () { setTimeout(resize, 220); });
+  /* resize 防抖：拖动窗口/旋转屏幕时 resize 会连续触发，
+     每次都重建画布 + 重排画面会明显卡顿 */
+  var rzTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 150);
+  }, { passive: true });
+  window.addEventListener('orientationchange', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 240);
+  });
 
   var pk = window.PaletteKit.mount(document.getElementById('pk'), {
     value: '#7c5cff',

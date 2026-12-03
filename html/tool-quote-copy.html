@@ -286,7 +286,11 @@ QUOTES.forEach((q,i)=>{
   const lenEl = card.querySelector('.len');
   let dirty = false;
   lenEl.textContent = q.length + ' 字';
-  textEl.addEventListener('input', ()=>{ dirty = true; });
+  textEl.addEventListener('input', ()=>{
+    dirty = true;
+    // 编辑后字数要同步更新，否则右侧一直显示原文长度
+    lenEl.textContent = textEl.innerText.length + ' 字';
+  });
   const btn = card.querySelector('.btn-copy');
   btn.addEventListener('click', ()=>{
     // 未编辑 -> 复制原始字符串（逐字节等于原文）；编辑过 -> 复制编辑后内容
@@ -322,14 +326,22 @@ function bindCopyId(btnId, idId, value, tip){
   const btn = document.getElementById(btnId);
   const idEl = document.getElementById(idId);
   if(!btn || !idEl) return;
+  // 绑定时固定原始文案，恢复时用它，避免「已复制 ✓」被当成原文
+  const RESTORE_TEXT = btn.textContent;
   const handler = ()=>{
     copy(value).then(ok=>{
       if(ok){
         toast(tip + '：' + value);
         btn.classList.add('done');
-        const old = btn.textContent;
+        // 恢复文案必须在绑定时固定，不能在 handler 里读 btn.textContent：
+        // 那样第二次点击读到的会是「已复制 ✓」，1.4 秒后又写回去，
+        // 按钮就永久卡在「已复制 ✓」
         btn.textContent = '已复制 ✓';
-        setTimeout(()=>{ btn.classList.remove('done'); btn.textContent = old; }, 1400);
+        clearTimeout(btn._restoreTimer);
+        btn._restoreTimer = setTimeout(()=>{
+          btn.classList.remove('done');
+          btn.textContent = RESTORE_TEXT;
+        }, 1400);
       }else{
         toast('复制失败，请长按微信号手动复制');
       }

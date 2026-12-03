@@ -162,8 +162,9 @@
 
   function resize() {
     W = window.innerWidth; H = window.innerHeight;
-    cv.width = Math.round(W * Math.min(window.devicePixelRatio || 1, 2));
-    cv.height = Math.round(H * Math.min(window.devicePixelRatio || 1, 2));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = true;
 
@@ -172,9 +173,15 @@
     buf.width = BW; buf.height = BH;
     img = bctx.createImageData(BW, BH);
 
-    var fs = Math.min(1, FINE_MAX_W / Math.max(1, W), FINE_MAX_H / Math.max(1, H));
-    FW = Math.max(BW, Math.round(W * fs));
-    FH = Math.max(BH, Math.round(H * fs));
+    /* 细化层要按「设备像素」来定尺寸：
+       原来算的是 W*fs（CSS 像素），再被 drawImage 拉伸到 cv.width（设备像素），
+       在 2x 屏上等于把一张 1280 宽的图硬拉到 3840 宽 —— 静止细化完还是糊的。
+       这里改成以设备像素为基准，再用一个总像素预算兜住细化成本
+       （细化是逐像素跑迭代的，尺寸不能无限放大）。 */
+    var budget = FINE_MAX_W * FINE_MAX_H;
+    var fs = Math.min(dpr, Math.sqrt(budget / Math.max(1, cv.width * cv.height)));
+    FW = Math.max(BW, Math.round(cv.width * fs));
+    FH = Math.max(BH, Math.round(cv.height * fs));
     fine.width = FW; fine.height = FH;
     fimg = fctx.createImageData(FW, FH);
 
@@ -198,13 +205,14 @@
     var pxPerUnit = Wd / sx;
     var isJ = julia;
     var jx = jc.x, jy = jc.y;
-    var zx, zy, dzx, dzy, i, r2, t, ndx, ndy, minR2;
+    var zx, zy, dzx, dzy, i, r2, t, ndx, ndy, minR2, escaped;
 
     for (var y = y0; y < y1; y++) {
       var cy0 = (y / Hd - 0.5) * sy + ctrY;      // 该行的复平面纵坐标
       for (var x = 0; x < Wd; x++) {
         var cx0 = (x / Wd - 0.5) * sx + ctrX;
         minR2 = 1e9;
+        escaped = false;
         if (isJ) {
           // 茱莉亚集：z0 = 像素，c = 常数；导数对 z0 求
           zx = cx0; zy = cy0; dzx = 1; dzy = 0;
@@ -221,9 +229,12 @@
           zx = t;
           r2 = zx * zx + zy * zy;
           if (r2 < minR2) minR2 = r2;
-          if (r2 > 16) { i++; break; }
+          if (r2 > 16) { i++; escaped = true; break; }
         }
-        if (i >= maxIter) {
+        /* 用独立标记判断是否逃逸，不能看 i >= maxIter：
+           恰好在最后一次迭代里逃逸的像素，i++ 之后也等于 maxIter，
+           会被误判成「集合内部」而画成死黑的一块。 */
+        if (!escaped) {
           // 没逃逸 → 在集合内部：用轨道极小值做出隐约纹理，而不是一块死黑
           var ti = (Math.min(1, Math.sqrt(minR2) * 1.5) * 63) | 0;
           tdata[p] = IN[ti * 3];
@@ -409,7 +420,13 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) stop(); else if (!reduceMotion) start();
   });
-  window.addEventListener('resize', resize, { passive: true });
+  /* resize 防抖：拖动窗口/旋转屏幕时 resize 会连续触发，
+     每次都重建画布 + 重排画面会明显卡顿 */
+  var rzTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 150);
+  }, { passive: true });
 
   var pk = window.PaletteKit.mount(document.getElementById('pk'), {
     value: '#7b5cff',

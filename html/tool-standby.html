@@ -1234,12 +1234,17 @@
       ['Week', (n - weekStart) / (7 * 86400000)]
     ].forEach(function (s) {
       var pct = Math.max(0, Math.min(100, s[1] * 100));
+      var txt = pct.toFixed(1) + '%';
+      // 百分比一天才变零点几个百分点，值没变就别碰 DOM
+      if (statCache[s[0]] === txt) return;
+      statCache[s[0]] = txt;
       var bar = document.getElementById('bar' + s[0]);
-      var txt = document.getElementById('pct' + s[0]);
-      if (bar) bar.style.width = pct.toFixed(1) + '%';
-      if (txt) txt.textContent = pct.toFixed(1) + '%';
+      var el = document.getElementById('pct' + s[0]);
+      if (bar) bar.style.width = txt;
+      if (el) el.textContent = txt;
     });
   }
+  var statCache = { Year: '', Month: '', Week: '' };
   var calPrev = document.getElementById('calPrev');
   var calNext = document.getElementById('calNext');
   if (calTitle) {
@@ -1296,10 +1301,16 @@
     if (acM) acM.style.transform = 'rotate(' + (m * 6 + s * 0.1) + 'deg)'; /* 分针平滑走 */
     if (acS) acS.style.transform = 'rotate(' + (s * 6) + 'deg)';
   }
-  var lastDateText = '', lastLang = '';
+  var lastDateText = '', lastLang = '', lastClockText = '';
   function tickClock() {
     var n = new Date();
-    if (sbClock) sbClock.innerHTML = pad(n.getHours()) + '<span>:</span>' + pad(n.getMinutes());
+    /* 时钟文本每分钟才变一次，没必要每秒重写 innerHTML：
+       重写会打断翻译器对节点的接管，秒级刷新纯属浪费。 */
+    var ct = pad(n.getHours()) + ':' + pad(n.getMinutes());
+    if (sbClock && ct !== lastClockText) {
+      lastClockText = ct;
+      sbClock.innerHTML = pad(n.getHours()) + '<span>:</span>' + pad(n.getMinutes());
+    }
     /* 日期只在内容真的变了时才写。
        每秒重写 textContent 会把翻译器的译文覆盖回中文 —— 英文下就永远显示「2026年11月23日 周一」。 */
     var lang = pageLang();
@@ -1333,6 +1344,9 @@
   var mqBox = document.getElementById('marqueeBox');
   var mqTrack = document.getElementById('marqueeTrack');
   var mqAnim = null;
+  var mqSpans = [];         // 已生成的条目节点，改样式时直接复用，不重建 DOM
+  var mqDots = [];
+  var mqContentKey = '';     // 当前已渲染的内容签名（用来判断「只改样式」还是「要重建」）
 
   function buildMarquee(texts) {
     var list = (texts && texts.length) ? texts : lines;
@@ -1341,7 +1355,9 @@
     if (mqAnim) { mqAnim.cancel(); mqAnim = null; }
     mqBox.classList.remove('paused');
     mqTrack.innerHTML = '';
-    if (!list.length) return;
+    mqSpans = [];
+    mqDots = [];
+    if (!list.length) { mqContentKey = ''; return; }
 
     // 内容重复两份：track 从 0 滚到 -50% 再瞬间归位，视觉上无缝
     var styleFont = style.font && FONTS[style.font] ? FONTS[style.font] : '';
@@ -1361,18 +1377,15 @@
         if (style.color) dot.style.color = style.color;
         frag.appendChild(span);
         frag.appendChild(dot);
+        mqSpans.push(span);
+        mqDots.push(dot);
       });
     }
     mqTrack.appendChild(frag);
+    mqContentKey = list.join('\u0001');
+    mqLayoutKey = (style.font && FONTS[style.font] ? FONTS[style.font] : '') + '|' + sizeCss(style.size);
 
-    // 速度恒定（默认 55px/s，可在编辑面板调节）：按单份内容宽度换算时长，长内容滚得久
-    var pxPerSec = style.speed || 55;
-    var half = mqTrack.scrollWidth / 2;
-    var dur = Math.max(1500, Math.round(half / pxPerSec * 1000));
-    mqAnim = mqTrack.animate(
-      [{ transform: 'translateX(0)' }, { transform: 'translateX(-50%)' }],
-      { duration: dur, iterations: Infinity }
-    );
+    startMarqueeAnim();
 
     mqBox.onclick = function () {
       if (!mqAnim) return;
@@ -1382,13 +1395,52 @@
     typeIdx.textContent = list.length + ' 条内容 · 点击文字暂停 / 继续';
   }
 
+  /* 速度恒定（默认 55px/s，可在编辑面板调节）：按单份内容宽度换算时长，长内容滚得久 */
+  function startMarqueeAnim() {
+    if (!mqTrack.animate) return;              // 老浏览器没有 WAAPI，退化成静态展示
+    var pxPerSec = style.speed || 55;
+    var half = mqTrack.scrollWidth / 2;
+    var dur = Math.max(1500, Math.round(half / pxPerSec * 1000));
+    mqAnim = mqTrack.animate(
+      [{ transform: 'translateX(0)' }, { transform: 'translateX(-50%)' }],
+      { duration: dur, iterations: Infinity }
+    );
+  }
+
+  /* 只改样式，不重建 DOM：
+     拖字号 / 颜色滑块时 input 事件连发几十次，
+     每次都重建 2N 个节点 + 重建动画会让整页明显卡顿。 */
+  var mqLayoutKey = '';      // 影响宽度的样式（字体/字号），变了才需要重算动画时长
+  function restyleMarquee() {
+    var styleFont = style.font && FONTS[style.font] ? FONTS[style.font] : '';
+    var styleSize = sizeCss(style.size);
+    for (var i = 0; i < mqSpans.length; i++) {
+      var sp = mqSpans[i];
+      sp.style.fontFamily = styleFont;
+      sp.style.fontSize = styleSize;
+      sp.style.color = style.color || '';
+      if (mqDots[i]) mqDots[i].style.color = style.color || '';
+    }
+    body.classList.toggle('text-full', style.size === 'full' && mqSpans.length > 0);
+    // 只有宽度变了才需要重算动画时长；纯改颜色不用重启动画
+    var layoutKey = styleFont + '|' + styleSize;
+    if (layoutKey !== mqLayoutKey) {
+      mqLayoutKey = layoutKey;
+      if (mqAnim) { mqAnim.cancel(); mqAnim = null; }
+      startMarqueeAnim();
+    }
+  }
+
   /* 样式调整的即时预览：编辑器开着且有未保存草稿时，直接用草稿预览 */
   function previewMarquee() {
     var draft = [];
     if (editor.classList.contains('open')) {
       draft = ta.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
     }
-    buildMarquee(draft.length ? draft : null);
+    var list = draft.length ? draft : lines;
+    // 内容没变就只改样式，别重建 DOM
+    if (list.join('\u0001') === mqContentKey && mqSpans.length) restyleMarquee();
+    else buildMarquee(draft.length ? draft : null);
   }
 
   function render() {

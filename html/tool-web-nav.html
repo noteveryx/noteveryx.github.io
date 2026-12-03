@@ -304,7 +304,8 @@ body{
   /* ---------- 每个分类一条记录，配好色相 ---------- */
   var recs = CATS.map(function (c, i) {
     return {
-      src: c[0], name: c[1], items: c[2], hue: HUES[i] || 200,
+      // HUES[0] 是 0（falsy），用 || 会把它吃掉变成 200，必须显式判 undefined
+      src: c[0], name: c[1], items: c[2], hue: HUES[i] !== undefined ? HUES[i] : 200,
       text: c[2].map(function (it) { return (it[0] + ' ' + (it[1] || '') + ' ' + c[1]).toLowerCase(); })
     };
   });
@@ -331,6 +332,11 @@ body{
     } else {
       var v = parseInt(b.dataset.v, 10);
       catFilter = (catFilter === v) ? -1 : v;
+      // 反向也要校验来源：先选「菜鸟工具」再点「工具哇」的分类，
+      // 原实现只清 catFilter 不清 srcFilter，两个 chip 同时高亮但结果为空
+      if (catFilter >= 0 && srcFilter && recs[catFilter].src !== srcFilter) {
+        srcFilter = recs[catFilter].src;
+      }
     }
     syncChips();
     render();
@@ -368,49 +374,62 @@ body{
       + '<span class="wn-go">›</span></a>';
   }
 
-  function visible() {
-    var out = [];
+  /* ---------- 渲染 ----------
+     全部条目（约 1700+）一次性建好，之后筛选只切 display。
+     原来每次筛选都重建整棵 DOM：拼 1MB 左右的 HTML 字符串 +
+     重新解析 + 重新创建上千个节点（含 <img>），输入几个字就卡一下。 */
+  var sections = [];        /* {rec, idx, el, countEl, items:[{el, text}]} */
+
+  function buildSections() {
+    var frag = document.createDocumentFragment();
     recs.forEach(function (r, i) {
-      if (srcFilter && r.src !== srcFilter) return;
-      if (catFilter >= 0 && i !== catFilter) return;
-      var items = r.items;
-      if (query) {
-        items = items.filter(function (it, k) { return r.text[k].indexOf(query) !== -1; });
-      }
-      if (!items.length) return;
-      out.push({ r: r, items: items });
-    });
-    return out;
-  }
-
-  function render() {
-    var groups = visible();
-    list.innerHTML = '';
-    if (!groups.length) {
-      empty.classList.add('on');
-      return;
-    }
-    empty.classList.remove('on');
-
-    groups.forEach(function (g) {
       var sec = document.createElement('section');
       sec.className = 'wn-cat';
-      sec.dataset.s = g.r.src;
-      sec.style.setProperty('--hue', 'hsl(' + g.r.hue + ' 62% 46%)');
+      sec.dataset.s = r.src;
+      sec.style.setProperty('--hue', 'hsl(' + r.hue + ' 62% 46%)');
       var head = document.createElement('div');
       head.className = 'wn-cat-head';
-      head.innerHTML = '<h2><span class="dot" style="background:hsl(' + g.r.hue + ' 62% 46%)"></span>'
-        + esc(g.r.name) + '</h2>'
-        + '<span class="src">' + SRC_NAME[g.r.src] + '</span>'
-        + '<span class="n">' + g.items.length + ' 个</span>';
+      head.innerHTML = '<h2><span class="dot" style="background:hsl(' + r.hue + ' 62% 46%)"></span>'
+        + esc(r.name) + '</h2>'
+        + '<span class="src">' + SRC_NAME[r.src] + '</span>'
+        + '<span class="n">' + r.items.length + ' 个</span>';
       sec.appendChild(head);
 
       var grid = document.createElement('div');
       grid.className = 'wn-grid';
-      grid.innerHTML = g.items.map(function (it) { return card(it, g.r.hue); }).join('');
+      // 整块一次性解析，比逐个 card() 拼字符串快很多
+      grid.innerHTML = r.items.map(function (it) { return card(it, r.hue); }).join('');
       sec.appendChild(grid);
-      list.appendChild(sec);
+
+      var els = grid.children;
+      var items = [];
+      for (var k = 0; k < r.items.length; k++) {
+        items.push({ el: els[k], text: r.text[k] });
+      }
+      frag.appendChild(sec);
+      sections.push({ rec: r, idx: i, el: sec, countEl: head.querySelector('.n'), items: items });
     });
+    list.appendChild(frag);
+  }
+
+  function render() {
+    var any = false;
+    for (var i = 0; i < sections.length; i++) {
+      var s = sections[i], r = s.rec;
+      var srcOk = !srcFilter || r.src === srcFilter;
+      var catOk = catFilter < 0 || s.idx === catFilter;
+      var shown = 0;
+      for (var k = 0; k < s.items.length; k++) {
+        var it = s.items[k];
+        var ok = srcOk && catOk && (!query || it.text.indexOf(query) !== -1);
+        it.el.style.display = ok ? '' : 'none';
+        if (ok) shown++;
+      }
+      if (shown) { s.el.style.display = ''; any = true; }
+      else s.el.style.display = 'none';
+      if (s.countEl) s.countEl.textContent = shown + ' 个';
+    }
+    empty.classList.toggle('on', !any);
   }
 
   /* ---------- 搜索 ---------- */
@@ -431,6 +450,7 @@ body{
   });
 
   buildChips();
+  buildSections();
   render();
 
   /* Ctrl/⌘ + K 聚焦搜索 */

@@ -194,19 +194,30 @@
     cv.width = Math.round(W * DPR);
     cv.height = Math.round(H * DPR);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    skyGrad = null; skyGradKey = '';      // 渐变是按旧尺寸建的，尺寸变了要重建
+    horGrad = null; horGradKey = '';
     seedStars();
     if (!running) render();
   }
+
+  /* 渐变对象缓存：天空/地平线的渐变只在配色变化时才需要重建，
+     每帧 createLinearGradient 纯属浪费。 */
+  var skyGrad = null, skyGradKey = '';
+  var horGrad = null, horGradKey = '';
 
   function render() {
     var pal = currentPalette();
 
     // 天空渐变
-    var g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, pal.top);
-    g.addColorStop(0.55, pal.mid);
-    g.addColorStop(1, pal.bot);
-    ctx.fillStyle = g;
+    var sk = pal.top + '|' + pal.mid + '|' + pal.bot;
+    if (sk !== skyGradKey) {
+      skyGradKey = sk;
+      skyGrad = ctx.createLinearGradient(0, 0, 0, H);
+      skyGrad.addColorStop(0, pal.top);
+      skyGrad.addColorStop(0.55, pal.mid);
+      skyGrad.addColorStop(1, pal.bot);
+    }
+    ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, W, H);
 
     // 星星
@@ -227,14 +238,15 @@
     var sunY = H * (0.78 - elev * 0.62);
     var R = Math.min(W, H) * 0.085;
 
-    // 光晕
-    var gg = ctx.createRadialGradient(arcX, sunY, 0, arcX, sunY, R * 5);
+    // 光晕：只填光晕自身的包围盒，不要整屏填充
+    var gr = R * 5;
+    var gg = ctx.createRadialGradient(arcX, sunY, 0, arcX, sunY, gr);
     gg.addColorStop(0, pal.sun);
     gg.addColorStop(0.16, hexA(pal.sun, 0.45));
     gg.addColorStop(1, hexA(pal.sun, 0));
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = gg;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(arcX - gr, sunY - gr, gr * 2, gr * 2);
     ctx.globalCompositeOperation = 'source-over';
 
     // 圆面
@@ -243,7 +255,7 @@
     ctx.fillStyle = pal.sun;
     ctx.fill();
 
-    // 云：几层横向柔光带
+    // 云：几层横向柔光带（同样只填各自的包围盒）
     ctx.globalCompositeOperation = 'lighter';
     for (var c = 0; c < 5; c++) {
       var cy = H * (0.18 + c * 0.13) + Math.sin(t * 0.05 + c) * 8;
@@ -253,15 +265,19 @@
       cg.addColorStop(0, hexA(pal.bot, 0.16));
       cg.addColorStop(1, hexA(pal.bot, 0));
       ctx.fillStyle = cg;
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(cx - cw, cy - cw, cw * 2, cw * 2);
     }
     ctx.globalCompositeOperation = 'source-over';
 
     // 地平线
-    var hg = ctx.createLinearGradient(0, H * 0.86, 0, H);
-    hg.addColorStop(0, hexA(pal.bot, 0));
-    hg.addColorStop(1, hexA(pal.top, 0.55));
-    ctx.fillStyle = hg;
+    var hk = pal.bot + '|' + pal.top;
+    if (hk !== horGradKey) {
+      horGradKey = hk;
+      horGrad = ctx.createLinearGradient(0, H * 0.86, 0, H);
+      horGrad.addColorStop(0, hexA(pal.bot, 0));
+      horGrad.addColorStop(1, hexA(pal.top, 0.55));
+    }
+    ctx.fillStyle = horGrad;
     ctx.fillRect(0, H * 0.86, W, H * 0.14);
   }
 
@@ -313,8 +329,17 @@
     if (document.hidden) { clearInterval(clockTimer); stop(); }
     else { clockTimer = setInterval(updateClock, 1000); updateClock(); if (!reduceMotion) start(); }
   });
-  window.addEventListener('resize', resize, { passive: true });
-  window.addEventListener('orientationchange', function () { setTimeout(resize, 220); });
+  /* resize 防抖：拖动窗口/旋转屏幕时 resize 会连续触发，
+     每次都重建画布 + 重排画面会明显卡顿 */
+  var rzTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 150);
+  }, { passive: true });
+  window.addEventListener('orientationchange', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 240);
+  });
 
   var pk = window.PaletteKit.mount(document.getElementById('pk'), {
     value: '#ffd166',

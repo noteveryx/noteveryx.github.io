@@ -319,8 +319,11 @@
       var vw = window.innerWidth;
       var vh = window.innerHeight;
       dpr = Math.min(global.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(vw * dpr);
-      canvas.height = Math.round(vh * dpr);
+      // 只在尺寸真的变了才重建 backing store —— 每次 resize 都重设 width 会
+      // 清屏并重新分配内存，拖动窗口时会触发大量重复分配
+      var nw = Math.round(vw * dpr), nh = Math.round(vh * dpr);
+      if (canvas.width !== nw) canvas.width = nw;
+      if (canvas.height !== nh) canvas.height = nh;
       canvas.style.width = vw + 'px';
       canvas.style.height = vh + 'px';
       scale = Math.min(vw / LW, vh / LH);
@@ -472,7 +475,7 @@
       return !!document.querySelector('.pk-panel.show');
     }
 
-    var wasPanelOpen = false, autoResume = false;
+    var wasPanelOpen = false, autoResume = false, panelObs = null;
     if (global.MutationObserver) {
       var panelObs = new MutationObserver(function () {
         var open = panelOpen();
@@ -501,7 +504,7 @@
       if (opts.onAction) opts.onAction(api, a);
     }
 
-    document.addEventListener('keydown', function (e) {
+    function onKeyDown(e) {
       if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
       var k = e.key;
       // 焦点落在覆盖层 / 调色板面板的按钮上时，空格归那个按钮用
@@ -528,11 +531,15 @@
         else if (state === 'over') api.restart();
         return;
       }
+      // 长按会持续重复 keydown：俄罗斯方块会连点硬降、flappy 会不停拍翅悬浮、
+      // 按住 R 会反复重开 —— 系统自动重复一律挡掉（首次按下仍正常触发）
+      if (e.repeat) return;
       if (k === 'r' || k === 'R') { if (state === 'playing' || state === 'over') api.restart(); return; }
       fire({ type: 'key', key: k, code: e.code });
-    });
+    }
+    document.addEventListener('keydown', onKeyDown);
 
-    canvas.addEventListener('pointerdown', function (e) {
+    function onPointerDown(e) {
       var p = toLogic(e.clientX, e.clientY);
       pointer.x = p.x; pointer.y = p.y;
       pointer.sx = e.clientX; pointer.sy = e.clientY;
@@ -551,16 +558,18 @@
         }, 420);
       }
       if (canvas.setPointerCapture) { try { canvas.setPointerCapture(e.pointerId); } catch (err) { } }
-    });
+    }
+    canvas.addEventListener('pointerdown', onPointerDown);
 
-    canvas.addEventListener('pointermove', function (e) {
+    function onPointerMove(e) {
       var p = toLogic(e.clientX, e.clientY);
       pointer.x = p.x; pointer.y = p.y;
       if (pointer.down && (Math.abs(e.clientX - pointer.sx) > 6 || Math.abs(e.clientY - pointer.sy) > 6)) {
         pointer.moved = true;
         if (lpTimer) { clearTimeout(lpTimer); lpTimer = 0; }
       }
-    });
+    }
+    canvas.addEventListener('pointermove', onPointerMove);
 
     function endPointer(e) {
       if (!pointer.down) return;
@@ -577,12 +586,15 @@
       }
     }
     canvas.addEventListener('pointerup', endPointer);
-    canvas.addEventListener('pointercancel', function () {
+
+    function onPointerCancel() {
       pointer.down = false;
       if (lpTimer) { clearTimeout(lpTimer); lpTimer = 0; }
-    });
+    }
+    canvas.addEventListener('pointercancel', onPointerCancel);
     // 右键别弹浏览器菜单（扫雷要用来插旗）
-    canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    function onContextMenu(e) { e.preventDefault(); }
+    canvas.addEventListener('contextmenu', onContextMenu);
 
     /* ==========================================================
        工具按钮
@@ -625,13 +637,19 @@
         if (guard >= 6) acc = 0;
       }
       // 暂停时画面完全不变，没必要 60fps 空转（手机上很耗电），降到 4fps
-      if (state === 'paused' && t - lastDraw < 250) return;
+      // 结束态同理：扫雷 256 格 / 五子棋上百个渐变仍全速跑，纯烧电
+      if ((state === 'paused' || state === 'over') && t - lastDraw < 250) return;
       lastDraw = t;
       draw();
     }
 
     function draw() {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
+      // 重置绘图状态：任一游戏 save() 漏 restore() 会污染后续所有帧
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = 'transparent';
+      ctx.setLineDash([]);
       ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr *oy);
@@ -641,11 +659,14 @@
     /* ==========================================================
        生命周期
        ========================================================== */
-    global.addEventListener('resize', function () { resize(); }, { passive: true });
-    global.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
-    document.addEventListener('visibilitychange', function () {
+    function onResize() { resize(); }
+    function onOrientation() { setTimeout(resize, 120); }
+    function onVisibility() {
       if (document.hidden && state === 'playing') api.pause();
-    });
+    }
+    global.addEventListener('resize', onResize, { passive: true });
+    global.addEventListener('orientationchange', onOrientation);
+    document.addEventListener('visibilitychange', onVisibility);
 
     /* 初始 */
     best = loadBest();
@@ -668,6 +689,18 @@
 
     api.destroy = function () {
       cancelAnimationFrame(raf);
+      // 解绑全局监听器：多实例 / 热重载场景下会重复绑定，导致一次按键触发多次
+      document.removeEventListener('keydown', onKeyDown);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerup', endPointer);
+      canvas.removeEventListener('pointercancel', onPointerCancel);
+      canvas.removeEventListener('contextmenu', onContextMenu);
+      global.removeEventListener('resize', onResize);
+      global.removeEventListener('orientationchange', onOrientation);
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (panelObs) { panelObs.disconnect(); panelObs = null; }
+      if (lpTimer) { clearTimeout(lpTimer); lpTimer = 0; }
       [back, label, tools, hud, overlay, dpad].forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); });
     };
 

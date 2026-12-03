@@ -309,6 +309,11 @@
     if (k === 'ArrowUp' || k === 'w' || k === 'W') keyUp = false;
     else if (k === 'ArrowDown' || k === 's' || k === 'S') keyDown = false;
   });
+  // 失焦时 keyup 收不到，按住方向键切走窗口会让挡板一直漂移
+  window.addEventListener('blur', function () { keyUp = false; keyDown = false; });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { keyUp = false; keyDown = false; }
+  });
 
   /* 开发钩子：仅 ?dev=1 时暴露内部状态，供自动化测试 */
   if (/[?&]dev=1/.test(location.search)) {

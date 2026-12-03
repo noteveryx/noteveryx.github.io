@@ -215,6 +215,28 @@
 
   var snaps = [], redos = [];
   var SNAP_LIMIT = 10;
+  /* 快照降采样存储：全分辨率 ImageData 一张就要十几 MB，
+     10 张就是上百 MB，移动端 Safari 很容易被系统杀进程。
+     撤销精度要求不高，降采样一半足够。 */
+  var SNAP_SCALE = 0.5;
+
+  function snapOf() {
+    var w = Math.max(1, Math.round(contentCv.width * SNAP_SCALE));
+    var h = Math.max(1, Math.round(contentCv.height * SNAP_SCALE));
+    var sc = document.createElement('canvas');
+    sc.width = w; sc.height = h;
+    sc.getContext('2d').drawImage(contentCv, 0, 0, w, h);
+    return sc;
+  }
+  /* 把降采样快照按当前画布尺寸还原回去 */
+  function restoreSnap(s) {
+    cctx.save();
+    cctx.setTransform(1, 0, 0, 1, 0, 0);
+    cctx.clearRect(0, 0, contentCv.width, contentCv.height);
+    cctx.drawImage(s, 0, 0, s.width, s.height, 0, 0, contentCv.width, contentCv.height);
+    cctx.restore();
+    cctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
 
   function resize() {
     // 先留住旧内容，避免旋转屏幕 / 调整窗口 / 移动端视口变化时作品被清空
@@ -229,48 +251,75 @@
     DPR = Math.min(window.devicePixelRatio || 1, 1.5);
     // 画布边界 = 屏幕尺寸（舞台铺满可视区）
     W = stage.clientWidth; H = stage.clientHeight;
-    cv.width = Math.round(W * DPR);
-    cv.height = Math.round(H * DPR);
-    contentCv.width = cv.width;
-    contentCv.height = cv.height;
+    var newW = Math.round(W * DPR), newH = Math.round(H * DPR);
+    // 尺寸没变就别重设 canvas.width（重设会清空画布 + 重置所有 ctx 状态）
+    if (newW === cv.width && newH === cv.height) {
+      DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+      W = stage.clientWidth; H = stage.clientHeight;
+      render();
+      return;
+    }
+    cv.width = newW;
+    cv.height = newH;
+    contentCv.width = newW;
+    contentCv.height = newH;
     cctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     // 内容层保持「透明 + 笔迹」：纸色由显示层负责，
     // 这样切换纸色不会覆盖掉画作，导出时再铺纸色
     cctx.clearRect(0, 0, W, H);
     if (oldCv) {
-      // 尺寸变了，旧画面等比缩放居中 —— 直接 1:1 画过去会把画裁掉一截
+      // 尺寸变了，旧画面等比缩放居中 —— 直接 1:1 画过去会把画裁掉一截。
+      // 只在尺寸真的变了才做：拖动窗口时 resize 会连续触发几十次，
+      // 每次都从上一次的缩放结果再缩放，误差会累积成一团糊。
       var ow = oldCv.width / oldDpr, oh = oldCv.height / oldDpr;
       var k = Math.min(W / ow, H / oh);
       var dw = ow * k, dh = oh * k;
+      cctx.imageSmoothingQuality = 'high';
       cctx.drawImage(oldCv, 0, 0, ow, oh, (W - dw) / 2, (H - dh) / 2, dw, dh);
     }
     /* 显示层重设尺寸后会被重置成不透明黑（ctx 用了 alpha:false），
        这里立刻铺一次纸色 —— 不铺的话画板一打开就是一整块黑。 */
     render();
+    /* 撤销栈现在是降采样 canvas（不是全分辨率 ImageData），
+       还原时会按当前画布尺寸缩放回去，尺寸变了也能用，
+       所以这里不用像以前那样清空撤销历史。 */
   }
 
   /* ---------------- 画布尺寸 ----------------
      边界就是屏幕大小：舞台铺满可视区，旋转屏幕时跟着变，
      不再提供拖拽改大小 / 放大 / 平移。 */
 
+  /* 撤销/重做按钮的可用状态跟着栈走：
+     原来只在 resize 时禁用过一次，正常画完/撤销完按钮状态全是错的
+     （没东西可撤销时按钮照样能点，按了没反应）。 */
+  function syncUndoUI() {
+    var ub = document.getElementById('undoBtn');
+    var rb = document.getElementById('redoBtn');
+    if (ub) ub.disabled = !snaps.length;
+    if (rb) rb.disabled = !redos.length;
+  }
+
   function pushSnap() {
     if (snaps.length >= SNAP_LIMIT) snaps.shift();
-    snaps.push(cctx.getImageData(0, 0, contentCv.width, contentCv.height));
+    snaps.push(snapOf());
     redos.length = 0;
+    syncUndoUI();
   }
   function undo() {
     var s = snaps.pop();
     if (!s) return;
-    redos.push(cctx.getImageData(0, 0, contentCv.width, contentCv.height));
-    cctx.putImageData(s, 0, 0);
+    redos.push(snapOf());
+    restoreSnap(s);
     render();
+    syncUndoUI();
   }
   function redo() {
     var s = redos.pop();
     if (!s) return;
-    snaps.push(cctx.getImageData(0, 0, contentCv.width, contentCv.height));
-    cctx.putImageData(s, 0, 0);
+    snaps.push(snapOf());
+    restoreSnap(s);
     render();
+    syncUndoUI();
   }
 
   function pos(e) {
@@ -414,19 +463,43 @@
     };
 
     var stack = [sx, sy];
+    // visited：防止同一像素反复入栈。
+    // 填充色与目标色每通道差 10~11 时，match()（容差 12）会匹配到刚填进去的
+    // 自身像素，扫描线不断把已填区域重新压栈，栈无限增长 → 页面卡死。
+    var visited = new Uint8Array(w * h);
     while (stack.length) {
       var y = stack.pop(), x = stack.pop();
-      var idx = (y * w + x) * 4;
+      var p = y * w + x;
+      if (visited[p]) continue;
+      visited[p] = 1;
+      var idx = p * 4;
       if (!match(idx)) continue;
       // 向左扩展
       var x0 = x;
-      while (x0 > 0 && match(((y * w) + x0 - 1) * 4)) x0--;
+      while (x0 > 0) {
+        var pl = y * w + (x0 - 1);
+        if (visited[pl] || !match(pl * 4)) break;
+        x0--;
+      }
       var x1 = x;
-      while (x1 < w - 1 && match(((y * w) + x1 + 1) * 4)) x1++;
+      while (x1 < w - 1) {
+        var pr = y * w + (x1 + 1);
+        if (visited[pr] || !match(pr * 4)) break;
+        x1++;
+      }
       for (var xx = x0; xx <= x1; xx++) {
-        fill((y * w + xx) * 4);
-        if (y > 0 && match(((y - 1) * w + xx) * 4)) { stack.push(xx, y - 1); }
-        if (y < h - 1 && match(((y + 1) * w + xx) * 4)) { stack.push(xx, y + 1); }
+        var q = y * w + xx;
+        if (visited[q]) continue;
+        visited[q] = 1;
+        fill(q * 4);
+        if (y > 0) {
+          var up = (y - 1) * w + xx;
+          if (!visited[up] && match(up * 4)) stack.push(xx, y - 1);
+        }
+        if (y < h - 1) {
+          var dn = (y + 1) * w + xx;
+          if (!visited[dn] && match(dn * 4)) stack.push(xx, y + 1);
+        }
       }
     }
     cctx.putImageData(img, 0, 0);
@@ -478,6 +551,8 @@
   var ptrs = new Map();
 
   cv.addEventListener('pointerdown', function (e) {
+    // 鼠标右键不该落笔（会同时弹出浏览器上下文菜单）
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     // setPointerCapture 在指针已释放 / 合成事件下会抛异常，
     // 一旦抛出就会中断后面的处理，必须兜住
     try { cv.setPointerCapture && cv.setPointerCapture(e.pointerId); } catch (err) { }
@@ -766,12 +841,17 @@
   if (saveBtn) saveBtn.addEventListener('click', function () {
     try {
       var out = document.createElement('canvas');
-      out.width = 1600; out.height = Math.round(1600 * H / W);
+      /* 按内容层的真实分辨率导出：
+         原来写死 1600 宽，窗口小的时候反而把画放大了（导出比屏幕还糊），
+         大屏上又会裁掉一截。内容层已经是设备像素，直接 1:1 导出最忠实。 */
+      out.width = contentCv.width;
+      out.height = contentCv.height;
       var o = out.getContext('2d');
       o.fillStyle = paper;
       o.fillRect(0, 0, out.width, out.height);
-      o.drawImage(contentCv, 0, 0, out.width, out.height);   // 导出内容层原始分辨率，不含视图变换
+      o.drawImage(contentCv, 0, 0);   // 导出内容层原始分辨率，不含视图变换
       out.toBlob(function (blob) {
+        if (!blob) { setHint('导出失败'); return; }
         var a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = 'paint-' + new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) + '-' + Date.now() % 10000 + '.png';
@@ -780,12 +860,14 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
         setHint('已保存 ✓');
       }, 'image/png');
-    } catch (e) { }
+    } catch (e) { setHint('导出失败'); }
   });
 
   document.addEventListener('keydown', function (e) {
     // 输入框（调色板 HEX 等）里打字时不要误触发快捷键；Escape 仍放行用于关面板
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && e.key !== 'Escape') return;
+    // Ctrl/Cmd/Alt + 字母是浏览器原生快捷键（撤销、查找等），不能抢
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') { closeSimp(); return; }
     if (e.key === 'z' || e.key === 'Z') undo();
     else if (e.key === 'y' || e.key === 'Y') redo();
@@ -807,7 +889,13 @@
   });
   wake();
 
-  window.addEventListener('resize', resize, { passive: true });
+  /* resize 防抖：拖窗口/旋转屏幕时 resize 连发几十次，
+     每次都要重采样整张画布并重画一遍 */
+  var rzTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 150);
+  }, { passive: true });
   window.addEventListener('resize', function () {
     if (simpPop && !simpPop.hidden) placeSimp();
   }, { passive: true });
@@ -856,6 +944,7 @@
   pushRecent(penColor);
 
   resize();          // 画布铺满屏幕
+  syncUndoUI();      // 一开始就没有可撤销的内容
 })();
 </script>
 </body>

@@ -23,18 +23,21 @@
 - 排查令牌的完整套路：解密 connector-states.json/.v3.json → workbuddy.db 全表 sqlite 扫 `lx_at_` → 全目录 grep → 逐个 curl initialize 实测 → 认证头变体测试
 - 直连脚本 `.workbuddy/tmp_lx/`（lxmcp.js / sync.js / import2.js）可复用；`import2.js` 读 `diff.json`（不是 diff_out.json），内置 import_result.json 断点续传
 
-## 最近执行（2026-10-17）
-- 侧边栏+README 更新：737 篇，最新 2026-10-17，今日新增 2 篇（寓言故事目录，不在乐享同步范围）
-- 乐享增量同步：本地有而乐享无共 9 篇全部导入成功（讲话稿 1 + 申论 1 + 软考 7）
+## 最近执行（2026-12-03）
+- 侧边栏+README 更新：1080 篇，12 个一级栏目，最新 2026-12-04，今日新增 4 篇
+- 乐享增量同步：真实缺口 2 篇（视频文案 2026-12-03 由外部进程上传为 kb_file；信息系统项目管理师 2026-12-03 → entry 4768e7a25d9f4458b8f22bcd7e47cc50），复验缺口归零（本地 1080）
+- 资料库同步：新增 2 篇，失败 0；复验资料库文档节点 1082 个（成功 1082 / 失败 0）
 - whoami 验证：「绅士」账号 id=94351d28...，身份匹配
-- 所有 entry_import_content 均显式传 space_id=1a973c76f7c84028b822fa4b6c077d11
-- 完整导入 ID 列表见 automation memory.md（2026-10-17 条目）
+- 视频文案校验：docs/视频文案 63 篇，命名规范无空文件
+- **流程注意**：本地文档在自动化执行窗口内持续产出时，单次执行无法一次覆盖 → 跑完 Step 3 后核对文件 mtime，发现新文件则复跑 Step 2/3，直到「侧边栏链接数 == 本地 md 数」且乐享缺口为 0
+- 完整导入 ID 列表见 automation memory.md（2026-12-03 条目）
 
 ## 每日维护知识库侧边栏（automation-1779846467008）
 - 触发频率：每天 10:30
 - 工作目录：C:\Users\42692\WorkBuddy\Claw\knowledge-base
 - 执行内容：跑 update_sidebar.py 更新本地 _sidebar.md 和 README.md，然后跑 `scripts\sync_to_lexiang.py` 把 docs/ 下**全部 14 个目录**增量同步到乐享 Not_Every 空间
 - 禁止操作：git commit/push
+- **执行顺序注意**：乐享同步（Step 2）执行期间若本地有文档落盘，首轮会漏掉该篇 → 全部 Step 跑完后需核对一次本地文件 mtime，必要时复跑 Step 2
 
 ## ⭐ 乐享全量同步脚本（2026-11-27 建立，定时任务已接入）
 - 脚本：`C:\Users\42692\WorkBuddy\Claw\knowledge-base\scripts\sync_to_lexiang.py`

@@ -45,18 +45,23 @@
   }
 
   /* ---------------- 复制到剪贴板 ---------------- */
+  // 返回 Promise<boolean>：navigator.clipboard.writeText 是异步的，
+  // 权限被拒 / 非安全上下文 / 页面失焦时会 reject，
+  // 同步返回 true 会让所有调用方误报「已复制」，且降级分支永远不会执行。
   function copy(text) {
     text = text === null || text === undefined ? '' : String(text);
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        var p = navigator.clipboard.writeText(text);
-        // 非安全上下文 / 权限被拒时 Promise 会 reject，
-        // 不接 catch 会变成 unhandledrejection 污染控制台
-        if (p && typeof p.catch === 'function') p.catch(function () { });
-        return true;
-      }
-    } catch (e) { }
-    // 降级：临时 textarea + execCommand
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        return Promise.resolve(navigator.clipboard.writeText(text))
+          .then(function () { return true; })
+          .catch(function () { return legacyCopy(text); });
+      } catch (e) { /* 落到降级 */ }
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  // 降级：临时 textarea + execCommand
+  function legacyCopy(text) {
     try {
       var ta = document.createElement('textarea');
       ta.value = text;
@@ -67,8 +72,8 @@
       ta.setSelectionRange(0, ta.value.length);
       var ok = document.execCommand('copy');
       document.body.removeChild(ta);
-      return ok;
-    } catch (e2) { return false; }
+      return !!ok;
+    } catch (e) { return false; }
   }
 
   /* ---------------- 提示条 ---------------- */

@@ -133,7 +133,13 @@
         if (nr2 < 0 || nr2 >= N || nc2 < 0 || nc2 >= N || board[nr2 * N + nc2] !== color) break;
         pts.push(nr2 * N + nc2); k++;
       }
-      if (pts.length >= 5) return pts.slice(0, 5);
+      if (pts.length >= 5) {
+        // 收集顺序是「idx → 正方向 → 负方向」，制胜子在连线中间时前 5 个
+        // 并不是连线的两端，slice(0,5) 会画出一条错位的短线。
+        // DIRS 四个方向的索引都是沿轴单调递增的，按索引升序即得完整连线。
+        pts.sort(function (a, b) { return a - b; });
+        return pts;
+      }
     }
     return [];
   }
@@ -483,10 +489,12 @@
 
       // 胜利连线
       if (winLine.length >= 5) {
+        // 用完整连线的首尾（六连时 winLine[4] 不是末端）
+        var lastWin = winLine.length - 1;
         var x0 = BX + (winLine[0] % N) * CELL + CELL / 2;
         var y0 = BY + ((winLine[0] / N) | 0) * CELL + CELL / 2;
-        var x1 = BX + (winLine[4] % N) * CELL + CELL / 2;
-        var y1 = BY + ((winLine[4] / N) | 0) * CELL + CELL / 2;
+        var x1 = BX + (winLine[lastWin] % N) * CELL + CELL / 2;
+        var y1 = BY + ((winLine[lastWin] / N) | 0) * CELL + CELL / 2;
         c.save();
         c.strokeStyle = pal.glow;
         c.shadowColor = pal.glow;

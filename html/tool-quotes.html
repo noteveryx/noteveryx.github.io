@@ -395,6 +395,7 @@
   var listEl = document.getElementById('list');
   var totalEl = document.getElementById('total');
   var cards = [];
+  var uidSeq = 0;          // 卡片稳定 id：导出勾选按 id 记账，不用数组下标
 
   function markDone(card) {
     card.classList.add('done');
@@ -482,6 +483,9 @@
 
     card.addEventListener('click', doCopy);
     card.addEventListener('keydown', function (e) {
+      // 焦点在卡片内的删除按钮上时，Enter 应只触发删除，
+      // 不能冒泡到卡片又执行一次复制
+      if (e.target !== card) return;
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); doCopy(); }
     });
 
@@ -494,7 +498,7 @@
     var author = (typeof q === 'object' && q && q.author) ? q.author : '';
     var card = renderCard(text, author, (i + 1 < 10 ? '0' : '') + (i + 1), false);
     listEl.appendChild(card);
-    cards.push({ el: card, text: text });
+    cards.push({ id: 'q' + (++uidSeq), el: card, text: text });
   });
 
   function renumber() {
@@ -521,7 +525,7 @@
     if (!v) { addInput.focus(); return; }
     var card = renderCard(v, '', '✎', true);
     listEl.insertBefore(card, listEl.firstChild);
-    cards.unshift({ el: card, text: v });
+    cards.unshift({ id: 'q' + (++uidSeq), el: card, text: v });
     renumber();
     updateTotal();
     addInput.value = '';
@@ -588,11 +592,14 @@
     var FONT = '-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif';
     var W = 1080, PAD = 84, FONT_SIZE = 34, LINE_H = 54, NUM_SIZE = 22;
     var style = 'dark';
-    var picked = {};          // 用下标当键：同一句话可能出现多次
+    // 用稳定 id 当键，不能用数组下标：
+    // 新增/删除句子会让下标整体错位，勾选 A 导出成 B 且不报错
+    var picked = Object.create(null);
+    var pickedInited = false;
 
     function selected() {
       var out = [];
-      cards.forEach(function (c, i) { if (picked[i]) out.push(c.text); });
+      cards.forEach(function (c) { if (picked[c.id]) out.push(c.text); });
       return out;
     }
 
@@ -746,9 +753,9 @@
         lab.className = 'exp-item';
         var cb = document.createElement('input');
         cb.type = 'checkbox';
-        cb.checked = !!picked[i];
+        cb.checked = !!picked[c.id];
         cb.addEventListener('change', function () {
-          if (cb.checked) picked[i] = true; else delete picked[i];
+          if (cb.checked) picked[c.id] = true; else delete picked[c.id];
           render();
         });
         var sp = document.createElement('span');
@@ -796,8 +803,12 @@
       panel.classList.toggle('on', open);
       btn.textContent = open ? '收起导出' : '导出图片';
       if (open) {
-        // 默认全选
-        cards.forEach(function (c, i) { picked[i] = true; });
+        // 只在首次打开时默认全选：
+        // 每次打开都重置会覆盖用户上次取消勾选的选择
+        if (!pickedInited) {
+          pickedInited = true;
+          cards.forEach(function (c) { picked[c.id] = true; });
+        }
         buildList();
         render();
       }
@@ -818,11 +829,11 @@
     var allBtn = document.getElementById('expAll');
     var noneBtn = document.getElementById('expNone');
     if (allBtn) allBtn.addEventListener('click', function () {
-      cards.forEach(function (c, i) { picked[i] = true; });
+      cards.forEach(function (c) { picked[c.id] = true; });
       buildList(); render();
     });
     if (noneBtn) noneBtn.addEventListener('click', function () {
-      picked = {};
+      picked = Object.create(null);
       buildList(); render();
     });
 

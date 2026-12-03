@@ -270,7 +270,8 @@
       if (t === 'radial') {
         g = o.createRadialGradient(560, 315, 0, 560, 315, 1200);
       } else {
-        var rad = angle * Math.PI / 180;
+        // 用 gradAngle()，否则类型是「线性」时导出的角度与画布/CSS 不一致
+        var rad = gradAngle() * Math.PI / 180;
         g = o.createLinearGradient(800 - Math.cos(rad) * 800, 450 - Math.sin(rad) * 450, 800 + Math.cos(rad) * 800, 450 + Math.sin(rad) * 450);
       }
       for (var i = 0; i < stops.length; i++) g.addColorStop(stops.length === 1 ? 0 : i / (stops.length - 1), stops[i]);
@@ -303,7 +304,12 @@
   });
 
   /* ---------------- 启动 ---------------- */
-  window.addEventListener('resize', draw);
+  /* resize 防抖：拖窗口时 draw() 会连续重绘整块渐变 */
+  var rzTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(draw, 150);
+  });
   refresh();
 })();
 </script>

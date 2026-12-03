@@ -179,6 +179,11 @@
     ctx.fillStyle = 'rgba(' + baseRGB[0] + ',' + baseRGB[1] + ',' + baseRGB[2] + ',' + (still ? 1 : (boost > 0.4 ? 0.16 : 0.3)) + ')';
     ctx.fillRect(0, 0, W, H);
 
+    // 星点按「种类 + 亮度档 + 粗细档」分桶批量描边，
+    // 避免每颗星都单独 stroke() 一次（最多 900 次）
+    var LUM_BUCKETS = 6, SIZE_BUCKETS = 4;
+    var buckets = new Map();
+
     var i, s, pz, sx, sy, psx, psy, size, lum;
     for (i = 0; i < stars.length; i++) {
       s = stars[i];
@@ -196,15 +201,34 @@
       var near = 1 - s.z;                       // 越近越亮越大
       size = 0.55 + Math.pow(near, 1.6) * 3;
       lum = 0.3 + Math.pow(near, 0.85) * 0.7;
-      ctx.strokeStyle = s.kind === 1
-        ? 'rgba(232,238,255,' + lum.toFixed(3) + ')'
-        : 'hsla(' + (s.kind === 0 ? starHue : nearHue).toFixed(1) + ',72%,' + (74 + near * 12) + '%,' + lum.toFixed(3) + ')';
-      ctx.lineWidth = size;
-      ctx.beginPath();
-      ctx.moveTo(psx, psy);
-      ctx.lineTo(sx, sy);
-      ctx.stroke();
+
+      var lb = Math.min(LUM_BUCKETS - 1, Math.max(0, Math.floor((lum - 0.3) / 0.7 * LUM_BUCKETS)));
+      var sb = Math.min(SIZE_BUCKETS - 1, Math.max(0, Math.floor((size - 0.55) / 3 * SIZE_BUCKETS)));
+      var key = s.kind + '_' + lb + '_' + sb;
+      var bk = buckets.get(key);
+      if (!bk) {
+        // 用档位代表值，保证同一桶内所有星的颜色/线宽一致
+        var rl = 0.3 + (lb + 0.5) / LUM_BUCKETS * 0.7;
+        var rs = 0.55 + (sb + 0.5) / SIZE_BUCKETS * 3;
+        bk = { kind: s.kind, lum: rl, size: rs, near: (Math.pow((rs - 0.55) / 3, 1 / 1.6)), seg: [] };
+        buckets.set(key, bk);
+      }
+      bk.seg.push(psx, psy, sx, sy);
     }
+
+    buckets.forEach(function (bk) {
+      ctx.strokeStyle = bk.kind === 1
+        ? 'rgba(232,238,255,' + bk.lum.toFixed(3) + ')'
+        : 'hsla(' + (bk.kind === 0 ? starHue : nearHue).toFixed(1) + ',72%,' + (74 + bk.near * 12).toFixed(1) + '%,' + bk.lum.toFixed(3) + ')';
+      ctx.lineWidth = bk.size;
+      var seg = bk.seg;
+      ctx.beginPath();
+      for (var q = 0; q < seg.length; q += 4) {
+        ctx.moveTo(seg[q], seg[q + 1]);
+        ctx.lineTo(seg[q + 2], seg[q + 3]);
+      }
+      ctx.stroke();
+    });
 
     // 穿越时中心泛起微光
     if (boost > 0.05 && !still) {
@@ -241,7 +265,7 @@
     setSpeedLabel();
   });
   window.addEventListener('pointerup', function () { boost = 0; setSpeedLabel(); }, { passive: true });
-  window.addEventListener('pointercancel', function () { boost = 0; }, { passive: true });
+  window.addEventListener('pointercancel', function () { boost = 0; setSpeedLabel(); }, { passive: true });
 
   function setSpeedLabel() {
     if (!labelEl) return;
@@ -316,8 +340,17 @@
     else if (!reduceMotion) start();
   });
 
-  window.addEventListener('resize', resize, { passive: true });
-  window.addEventListener('orientationchange', function () { setTimeout(resize, 220); });
+  /* resize 防抖：拖动窗口/旋转屏幕时 resize 会连续触发，
+     每次都重建画布 + 重排画面会明显卡顿 */
+  var rzTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 150);
+  }, { passive: true });
+  window.addEventListener('orientationchange', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 240);
+  });
 
   /* 调色板：选什么色，星就是什么色 */
   var pk = window.PaletteKit.mount(document.getElementById('pk'), {

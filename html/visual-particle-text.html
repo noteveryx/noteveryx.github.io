@@ -282,9 +282,11 @@
     // 吹散程度平滑趋近
     blow += (blowTarget - blow) * Math.min(1, dt * 2.2);
 
+    var freeCount = 0;
     for (var i = 0; i < parts.length; i++) {
       var p = parts[i];
       if (p.free) {
+        freeCount++;
         p.vy += 6 * dt;
         // 注意：粒子对象没有 hue 字段，直接用会得到 NaN，
         // 进而 vx/x 变 NaN，边界比较全为 false，粒子被吹散后永远回不来
@@ -305,11 +307,14 @@
       var pull = 2.6 + blow * 0.6;
       p.vx += dx * pull * dt;
       p.vy += dy * pull * dt;
-      p.vx *= 0.90;
-      p.vy *= 0.90;
+      var damp = Math.pow(0.90, dt * 60);   // 按时间衰减，与帧率无关
+      p.vx *= damp;
+      p.vy *= damp;
       p.x += p.vx;
       p.y += p.vy;
     }
+    // 所有粒子都归位后，退出「吹散」状态（否则 blowTarget 永远是 1，文字再也不会恢复原样）
+    if (freeCount === 0 && blowTarget === 1) blowTarget = 0;
     render();
   }
   function start() { if (running) return; running = true; lastT = 0; rafId = requestAnimationFrame(loop); }
@@ -355,8 +360,17 @@
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) stop(); else if (!reduceMotion) start();
   });
-  window.addEventListener('resize', resize, { passive: true });
-  window.addEventListener('orientationchange', function () { setTimeout(resize, 220); });
+  /* resize 防抖：拖动窗口/旋转屏幕时 resize 会连续触发，
+     每次都重建画布 + 重排画面会明显卡顿 */
+  var rzTimer = 0;
+  window.addEventListener('resize', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 150);
+  }, { passive: true });
+  window.addEventListener('orientationchange', function () {
+    clearTimeout(rzTimer);
+    rzTimer = setTimeout(resize, 240);
+  });
 
   /* ---------------- 句子条：quotes + 自己写 ---------------- */
   var tk = window.TextKit.mountBar(document.getElementById('picker'), {

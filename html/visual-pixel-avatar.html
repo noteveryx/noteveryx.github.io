@@ -219,31 +219,42 @@
     }
   }
 
+  var miniCanvases = [];
   function refresh() {
     var name = document.getElementById('nameInput').value.trim() || 'not_every';
     drawAvatar(cv, name, seed, baseHex);
     var label = document.getElementById('seedLabel');
     if (label) label.textContent = '种子 ' + seed;
 
-    miniEl.innerHTML = '';
-    for (var i = 0; i < 6; i++) {
-      var m = document.createElement('canvas');
-      m.width = 64; m.height = 64;
-      miniEl.appendChild(m);
-      drawAvatar(m, name, i + 1, baseHex);
-      (function (c, s) {
-        c.style.cursor = 'pointer';
-        c.addEventListener('click', function () {
-          seed = s;
-          refresh();
-        });
-      })(m, i + 1);
+    // 缩略图复用已有的 canvas 节点：重建节点会丢掉刚加载好的图片并重挂事件
+    if (miniCanvases.length !== 6) {
+      miniEl.innerHTML = '';
+      miniCanvases = [];
+      for (var i = 0; i < 6; i++) {
+        var m = document.createElement('canvas');
+        m.width = 64; m.height = 64;
+        m.style.cursor = 'pointer';
+        miniEl.appendChild(m);
+        (function (c, s) {
+          c.addEventListener('click', function () {
+            seed = s;
+            refresh();
+          });
+        })(m, i + 1);
+        miniCanvases.push(m);
+      }
+    }
+    for (var k = 0; k < miniCanvases.length; k++) {
+      drawAvatar(miniCanvases[k], name, k + 1, baseHex);
     }
   }
 
+  /* 名字每敲一个字都要重画 7 张图（1 大 + 6 缩略），做防抖 */
+  var nameTimer = 0;
   document.getElementById('nameInput').addEventListener('input', function () {
     seed = 0;
-    refresh();
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(function () { refresh(); }, 180);
   });
   document.getElementById('regenBtn').addEventListener('click', function () {
     seed = (seed + 1) % 999;
