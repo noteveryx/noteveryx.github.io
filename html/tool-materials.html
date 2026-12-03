@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#f7f9fd">
 <link rel="icon" type="image/png" href="../assets/image/favicon-round.png">
-<link rel="apple-touch-icon" href="../assets/image/logo.png">
+  <link rel="manifest" href="../manifest.json">
+  <!-- iOS 全屏：加到主屏幕后按 standalone 运行 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="知识库">
+  <link rel="apple-touch-icon" href="../assets/image/pwa-192x192.png">
 <title>素材库</title>
 <meta name="description" content="素材库：粘贴 m3u8 / 图片链接，本地预览、复制、下载，不上传任何数据。">
 <link rel="stylesheet" href="../assets/css/theme-kit.css">
@@ -77,6 +82,58 @@
   white-space: nowrap;
 }
 .ms-meta { font-size: 11.5px; color: var(--muted); }
+
+/* ---------------- 跨域下载兜底提示条 ----------------
+   移动端弹窗拦截下 window.open 会静默失效，
+   这时摆一个底部提示条，里面放真实的 <a target="_blank">，
+   用户点它就是一次真实手势，浏览器不会拦。 */
+.ms-fallback {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(560px, calc(100vw - 24px));
+  padding: 11px 12px 11px 15px;
+  border-radius: 13px;
+  background: var(--toast-bg, rgba(22, 25, 43, .96));
+  border: 1px solid rgba(255, 255, 255, .14);
+  color: #fff;
+  font-size: 12.5px;
+  line-height: 1.45;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .34);
+}
+.ms-fb-txt { flex: 1 1 auto; min-width: 0; }
+.ms-fb-link {
+  flex: 0 0 auto;
+  color: #7dd3fc;
+  font-weight: 700;
+  text-decoration: underline;
+  white-space: nowrap;
+  /* 链接最小点击区域 44px，符合移动端触控标准 */
+  padding: 6px 4px;
+  min-height: 32px;
+}
+.ms-fb-close {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .1);
+  color: #fff;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ms-fb-close:hover { background: rgba(255, 255, 255, .18); }
+@media (max-width: 420px) {
+  .ms-fallback { flex-wrap: wrap; }
+  .ms-fb-txt { flex: 1 1 100%; }
+}
 
 /* ---------------- 图片网格 ---------------- */
 .ms-grid {
@@ -493,6 +550,48 @@
   }
 
   /* ---------------- 通用动作 ---------------- */
+
+  /* 跨域下载失败的兜底提示条
+     移动端浏览器的弹窗拦截很严：window.open 只有在**用户手势的同步调用栈**里才有效。
+     上面 downloadRemote 的 .catch() 是异步回调，已经脱离了手势上下文，
+     window.open 会被静默拦掉 —— 表现为「点了下载，什么都没发生」。
+     所以这里改成显示一个真实的 <a target="_blank"> 链接，让用户自己点：
+     这是一次真实的用户手势，任何浏览器都不会拦。
+     返回一个 Promise，resolve 时给出手动打开的 URL。 */
+  function showFallbackLink(url, tip) {
+    return new Promise(function (resolve) {
+      var bar = el('div', { class: 'ms-fallback' });
+      var txt = el('span', { class: 'ms-fb-txt', text: tip || '跨域受限，点此链接直接打开：' });
+      var link = el('a', {
+        class: 'ms-fb-link',
+        href: url,
+        target: '_blank',
+        rel: 'noopener noreferrer',
+        text: '直接打开'
+      });
+      var close = el('button', {
+        class: 'ms-fb-close',
+        type: 'button',
+        'aria-label': '关闭',
+        text: '×'
+      });
+      close.addEventListener('click', function () {
+        if (bar.parentNode) bar.parentNode.removeChild(bar);
+      });
+      link.addEventListener('click', function () {
+        ToolBox.toast('已在新标签打开');
+        setTimeout(function () {
+          if (bar.parentNode) bar.parentNode.removeChild(bar);
+        }, 1200);
+      });
+      bar.appendChild(txt);
+      bar.appendChild(link);
+      bar.appendChild(close);
+      document.body.appendChild(bar);
+      resolve(url);
+    });
+  }
+
   function downloadRemote(url, filename) {
     fetch(url, { mode: 'cors' }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -507,9 +606,17 @@
       setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
       ToolBox.toast('已开始下载');
     }).catch(function () {
-      /* 源站不允许跨域时，浏览器会忽略 download 属性，只能退回新窗口 */
-      window.open(url, '_blank', 'noopener');
-      ToolBox.toast('源站不允许跨域下载，已在新标签打开');
+      /* 源站不允许跨域时，浏览器会忽略 download 属性，只能退回新窗口。
+         但异步回调里的 window.open 在移动端会被弹窗拦截拦掉，
+         所以先试着开（桌面端有效），开不出来就摆一个真实链接让用户点。 */
+      var win = null;
+      try { win = window.open(url, '_blank', 'noopener'); } catch (e) { win = null; }
+      if (win) {
+        ToolBox.toast('源站不允许跨域下载，已在新标签打开');
+      } else {
+        showFallbackLink(url, '源站不允许跨域下载，点此直接打开：');
+        ToolBox.toast('下载受限，请点底部提示条中的链接');
+      }
     });
   }
 
@@ -1229,5 +1336,6 @@
 })();
 </script>
 <div class="kb-tools kb-tools-float" data-kb-tools></div>
+  <script src="../assets/js/pwa-kit.js" defer></script>
 </body>
 </html>

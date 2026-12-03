@@ -41,6 +41,10 @@ knowledge-base/
 ├── update_sidebar.py          # 侧栏 + README 维护脚本
 ├── syzw_personal_index.json   # （遗留，私人索引；当前未直接被 docsify 使用）
 ├── x.html                     # 独立页面导航（常用工具 / 创作 / 氛围屏 / 交互视觉 / 游戏，自带主题与检索）
+├── manifest.json              # PWA 清单（应用名 / 图标 / 快捷方式 / standalone）—— 详见 7.8
+├── sw.js                      # Service Worker（离线可用 + 缓存策略）—— 详见 7.8
+├── scripts/
+│   └── make_pwa_icons.py      # 从 logo.png 生成 PWA 图标（192/512，纯标准库实现）
 ├── html/                      # 独立页面（44 个，静态托管，不走 docsify）—— 逐页说明见 7.7
 │   ├── search.html            # 全站文档检索：自己抓 md 建索引，索引存 IndexedDB
 │   ├── tool-*.html   ×14      # 工具页（工具箱骨架 toolbox.css/js）
@@ -62,9 +66,12 @@ knowledge-base/
 │   │   ├── theme-kit.js / toolbox.js / game-kit.js / palette-kit.js
 │   │   ├── fs-kit.js / save-kit.js / text-kit.js / quotes-data.js / qrcode.js
 │   │   ├── translate-kit.js / dock-kit.js   # 全站注入：页面翻译 / 手机端工具坞
+│   │   ├── pwa-kit.js          # 全站注入：注册 Service Worker + 新版本提示
 │   │   └── panel-kit.js              # 面板互斥：页面自绘浮层接入 kb:panel-open 广播
 │   ├── fonts/                 # 本地 woff2（Source Sans Pro ×3 + Roboto Mono，~56 KB）
 │   ├── image/                 # 图标 / logo / favicon
+│   │   ├── pwa-192x192.png    # PWA 图标（make_pwa_icons.py 生成）
+│   │   └── pwa-512x512.png
 │   └── json/
 │       ├── books.json         # 电子资源数据
 │       └── living-better.json # 高性价比章节元数据
@@ -1244,6 +1251,88 @@ new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(
 - **保存逻辑 9 个页面各写各的** —— `save-kit.js` 是为"氛围屏壁纸"设计的（自带圆形按钮、尺寸选择菜单、toast），
   与这些页面已成型 UI 不匹配；强行 `mountButton` 会出现两个保存按钮。画板/手写板还有"纸色合成 / 透明底"语义。
   只有新页面直接上 `SaveKit`，老页面保持原样。
+
+---
+
+### 7.8 PWA 化与移动端细节（2026-12-03）
+
+#### 7.8.1 三个新增文件
+
+| 文件 | 作用 |
+| --- | --- |
+| `manifest.json` | PWA 清单：应用名、图标、快捷方式、`display: standalone` |
+| `sw.js` | Service Worker：离线可用 + 资源缓存策略 |
+| `assets/js/pwa-kit.js` | 注册 SW + 新版本提示条（挂到全部 46 个页面） |
+| `assets/image/pwa-192x192.png` / `pwa-512x512.png` | 安装横幅要求的图标尺寸 |
+| `scripts/make_pwa_icons.py` | 从 `logo.png` 生成上面两个尺寸 |
+
+**图标是自己生成的**（环境里没有 Pillow）：
+`scripts/make_pwa_icons.py` 用标准库 `zlib` + `struct` 手写 PNG 编解码，
+读源图 → 反滤波 → 双线性缩放 → 重编码。
+只支持 8bit / 颜色类型 6(RGBA) / 非隔行 —— 正好覆盖 `assets/image/logo.png`。
+
+改 logo 后要重跑：
+```powershell
+python scripts\make_pwa_icons.py
+```
+
+#### 7.8.2 缓存策略（关键取舍）
+
+**绝不预缓存 `docs/` 下的上千篇文档。** 全量预缓存会让首次安装下载十几 MB，
+手机上装不动，用户直接放弃安装。
+
+| 资源类型 | 策略 | 理由 |
+| --- | --- | --- |
+| app shell（HTML/CSS/JS/图标） | install 时预缓存 | 30 个文件，几百 KB |
+| `.md` 文档 | 网络优先 + 缓存回退 | 在线用网络（保证新鲜），离线用缓存 |
+| css/js/图片/字体 | 缓存优先 + 后台更新 | 极少变动，缓存优先能秒开 |
+| 导航请求（HTML） | 网络优先 + 缓存回退 | 离线回退到缓存页面，没有则 503 提示 |
+
+`sw.js` 顶部的 `VERSION` 改动后，用户下次打开会自动清理旧缓存。
+
+**预缓存用逐个 `cache.add` 而不是 `cache.addAll`** ——
+`addAll` 是「全成功或全失败」，任何一个文件 404 都会导致整个 SW 安装失败、页面永远拿不到离线能力。
+
+#### 7.8.3 移动端细节修复
+
+**1. 触屏设备禁用 idle 淡出（12 个 `visual-*.html`）**
+桌面端闲置 3 秒后把 UI 淡到 `opacity: .14~.16`，让视觉主体更纯粹。
+但手机上这些面板/按钮是**唯一的操作入口**，透明度 .15 时既看不清也点不准；
+而触屏没有可靠的 hover 可以依赖（`:hover` 在手机上常常不触发或不复位）。
+
+解法不是「想办法在手机上恢复 hover」，而是**粗指针设备直接不淡出**：
+```css
+@media (pointer:coarse){
+  body.idle .ui, body.idle .ui:hover, body.idle .ui:focus-within{opacity:1;}
+}
+```
+同时给每个页面的 wake 事件列表补上 `'touchstart'`（原来只有 `pointermove/pointerdown/keydown`）。
+
+**2. `tool-web-nav.html` 改用 `100dvh`**
+`100vh` 在移动端是「最大视口高度」（地址栏收起时的值），页面会比实际可见区域高一截，
+底部被地址栏挡住。写法是 `100vh` 在前兜老浏览器、`100dvh` 在后覆盖。
+`html` 也要补 `min-height`，否则 body 的 `min-height` 会被截断。
+
+**3. `tool-materials.html` 跨域下载兜底**
+`window.open` 只在**用户手势的同步调用栈**里有效。
+原来的 `downloadRemote()` 在 `.catch()` 回调里调 `window.open` —— 已经脱离手势上下文，
+移动端会**静默拦掉**，表现为「点了下载，什么都没发生」。
+
+解法：`.catch()` 里先试 `window.open`（桌面端有效），
+开不出来就摆一个底部提示条，里面放真实的 `<a target="_blank">` ——
+用户点它就是一次真实手势，任何浏览器都不会拦。
+
+#### 7.8.4 PWA 相关坑
+
+- **`file://` 下不能注册 SW**：本地双击打开 html 会报错。
+  `pwa-kit.js` 里判断 `location.protocol === 'file:'` 直接跳过。
+- **iOS Safari 不支持 SW 注册**（iOS 16.4 起才支持，且仍有限制）：
+  那里只靠 `manifest.json` 提供「添加到主屏幕」，`apple-mobile-web-app-capable` 提供全屏。
+- **相对路径层级**：`html/` 下的页面引用 `../manifest.json`、`../assets/js/pwa-kit.js`；
+  根目录的 `index.html` / `x.html` 用 `manifest.json`、`assets/js/pwa-kit.js`。
+  用脚本批量注入时**必须按目录层级分别处理**，写死一套路径会让另外一半 404。
+- **SW 更新不要偷偷来**：有新版本时弹提示条让用户点「立即更新」，
+  直接 `skipWaiting` + reload 会打断正在看的内容。
 
 ---
 

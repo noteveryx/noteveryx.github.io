@@ -7,7 +7,12 @@
   <title>独立页面</title>
   <meta name="description" content="知识库快捷入口：常用站点导航、天气、时钟与 44 个独立工具页入口，全部纯前端运行。">
   <link rel="icon" type="image/png" href="assets/image/favicon-round.png">
-  <link rel="apple-touch-icon" href="assets/image/logo.png">
+  <link rel="manifest" href="manifest.json">
+  <!-- iOS 全屏：加到主屏幕后按 standalone 运行 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="知识库">
+  <link rel="apple-touch-icon" href="assets/image/pwa-192x192.png">
   <!-- 静态工具槽：语言 / 全屏两个钮由各自的 kit 直接挂进槽里，
        位置和先后全由 CSS order 决定 —— 浏览器首帧画出来就是终态。
        之前没有槽，翻译钮先落在 .topbar-inner 里（靠 .topbar-right 前面），
@@ -3105,5 +3110,6 @@
       }
     })();
   </script>
+  <script src="assets/js/pwa-kit.js" defer></script>
 </body>
 </html>

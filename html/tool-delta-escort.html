@@ -7,7 +7,12 @@
 <title>行动突围护航社 · 三角洲行动纯绿色护航</title>
 <meta name="description" content="三角洲行动纯绿色护航：真人手打、零外挂零脚本、不索要账号。端游手游都接，闲鱼担保交易，追缴赔付。">
 <link rel="icon" type="image/png" href="../assets/image/favicon-round.png">
-<link rel="apple-touch-icon" href="../assets/image/logo.png">
+  <link rel="manifest" href="../manifest.json">
+  <!-- iOS 全屏：加到主屏幕后按 standalone 运行 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="知识库">
+  <link rel="apple-touch-icon" href="../assets/image/pwa-192x192.png">
 <style>
 /* ==========================================================
    1. 主题变量
@@ -1769,5 +1774,6 @@ html[data-theme="amber"] .h-price{color:var(--acid-2)}
   });
 })();
 </script>
+  <script src="../assets/js/pwa-kit.js" defer></script>
 </body>
 </html>

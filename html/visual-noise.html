@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0d0d12">
 <link rel="icon" type="image/png" href="../assets/image/favicon-round.png">
-<link rel="apple-touch-icon" href="../assets/image/logo.png">
+  <link rel="manifest" href="../manifest.json">
+  <!-- iOS 全屏：加到主屏幕后按 standalone 运行 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="知识库">
+  <link rel="apple-touch-icon" href="../assets/image/pwa-192x192.png">
 <title>噪声壁纸</title>
   <meta name="description" content="噪声壁纸：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。">
 <link rel="stylesheet" href="../assets/css/palette-kit.css">
@@ -20,6 +25,16 @@
   .ui{position:fixed;z-index:5;opacity:1;transition:opacity .55s cubic-bezier(.3,.8,.3,1);}
   body.idle .ui{opacity:.15;}
   body.idle .ui:hover{opacity:1;}
+  /* 触屏设备不淡出 UI
+     桌面端淡出是为了让视觉主体更纯粹；
+     手机上这些面板/按钮是唯一的操作入口，透明度 .15 时既看不清也点不准，
+     而触屏没有可靠的 hover 可以依赖（:hover 在手机上常常不触发或不复位）。
+     所以粗指针设备（pointer:coarse）直接保持完全不透明。 */
+  @media (pointer:coarse){
+    body.idle .ui,
+    body.idle .ui:hover,
+    body.idle .ui:focus-within{opacity:1;}
+  }
   .back{
     top:calc(14px + env(safe-area-inset-top));left:calc(14px + env(safe-area-inset-left));
     width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;
@@ -265,7 +280,7 @@
     clearTimeout(idleTimer);
     idleTimer = setTimeout(function () { document.body.classList.add('idle'); }, 3000);
   }
-  ['pointermove', 'pointerdown', 'keydown'].forEach(function (ev) {
+  ['pointermove', 'touchstart', 'pointerdown', 'keydown'].forEach(function (ev) {
     window.addEventListener(ev, wake, { passive: true });
   });
   wake();
@@ -290,5 +305,6 @@
   resize();
 })();
 </script>
+  <script src="../assets/js/pwa-kit.js" defer></script>
 </body>
 </html>

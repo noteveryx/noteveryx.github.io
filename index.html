@@ -2,22 +2,32 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>知识库</title>
   <link rel="icon" type="image/png" href="assets/image/favicon-round.png">
-  <link rel="apple-touch-icon" href="assets/image/logo.png">
+  <link rel="manifest" href="manifest.json">
+  <!-- iOS 全屏：加到主屏幕后按 standalone 运行 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="知识库">
+  <link rel="apple-touch-icon" href="assets/image/pwa-192x192.png">
   <link rel="stylesheet" href="assets/css/vue.css">
   <style>
     /* 代码块 */
     .markdown-section pre {
       border-radius: 6px;
     }
-    /* 侧边栏宽度 */
-    .sidebar { width: 260px; }
-    .sidebar-toggle { width: 260px; }
-    .content { left: 260px; }
+    /* 侧边栏宽度
+       ⚠️ 这些值必须锁在桌面断点内。
+          vue.css 的移动端规则是 .content{left:0;position:static}，
+          而内联 <style> 在 <link> 之后、特异性又高于普通类规则，
+          之前这里裸写 .content{left:260px} 会直接盖掉移动端规则 ——
+          手机上侧栏被移到屏幕外（left:-300px）藏起来，正文却仍被推走 260px，
+          结果正文开头整整 260px 看不见。 */
     @media (min-width: 768px) {
+      .sidebar { width: 260px; }
       .sidebar-toggle { width: 260px; }
+      .content { left: 260px; }
     }
     /* 首页 hero */
     .home-hero {
@@ -138,5 +148,6 @@
   <script src="assets/js/ebook-search.js"></script>
   <!-- 高性价比搜索插件 (docsify plugin) -->
   <script src="assets/js/living-better-search.js"></script>
+  <script src="assets/js/pwa-kit.js" defer></script>
 </body>
 </html>

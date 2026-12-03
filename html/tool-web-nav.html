@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#f7f9fd">
 <link rel="icon" type="image/png" href="../assets/image/favicon-round.png">
-<link rel="apple-touch-icon" href="../assets/image/logo.png">
+  <link rel="manifest" href="../manifest.json">
+  <!-- iOS 全屏：加到主屏幕后按 standalone 运行 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="知识库">
+  <link rel="apple-touch-icon" href="../assets/image/pwa-192x192.png">
 <title>外部工具导航 · 工具哇 + 菜鸟工具</title>
 <meta name="description" content="外部工具导航：把工具哇 toolwa.com 与菜鸟工具 jyshare.com 两个站的在线工具聚合到一页，1105 个工具一站搜齐，点击直达。">
 <link rel="stylesheet" href="../assets/css/theme-kit.css">
@@ -28,13 +33,22 @@ html{
   /* themes.css 提供的是 --bg1 / --bg2（没有 --bg），
      这里同时兜住两种写法，深浅色主题都能铺满。 */
   background:var(--bg1,var(--bg,#f8f6fc));
+  /* html 也要有最小高度，否则 body 的 min-height:100dvh 会被截断 */
+  min-height:100vh;
+  min-height:100dvh;
 }
 body{
   font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
   color:var(--text,#1e1a2e);
   background:linear-gradient(180deg,var(--bg1,var(--bg,#f8f6fc)) 0%,var(--bg2,#ede9f7) 100%);
   background-attachment:fixed;   /* 渐变跟着视口，内容再长底色也不断 */
-  min-height:100vh;             /* 短页面也铺满一屏 */
+  /* 高度单位
+     100vh 在移动端浏览器里是「最大视口高度」（地址栏收起时的值），
+     页面会比实际可见区域高一截，底部被地址栏挡住、还容易多出不必要的滚动。
+     100dvh 是动态视口高度（随地址栏收放实时变化），是移动端的正确写法。
+     顺序要紧：100vh 在前兜住老浏览器，100dvh 在后覆盖它。 */
+  min-height:100vh;
+  min-height:100dvh;
   -webkit-tap-highlight-color:transparent;
   padding:0 0 90px;
 }
@@ -460,5 +474,6 @@ body{
   });
 })();
 </script>
+  <script src="../assets/js/pwa-kit.js" defer></script>
 </body>
 </html>

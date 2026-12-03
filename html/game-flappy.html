@@ -5,7 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#05070e">
 <link rel="icon" type="image/png" href="../assets/image/favicon-round.png">
-<link rel="apple-touch-icon" href="../assets/image/logo.png">
+  <link rel="manifest" href="../manifest.json">
+  <!-- iOS 全屏：加到主屏幕后按 standalone 运行 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="知识库">
+  <link rel="apple-touch-icon" href="../assets/image/pwa-192x192.png">
 <title>Flappy</title>
   <meta name="description" content="Flappy：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。">
 <link rel="stylesheet" href="../assets/css/palette-kit.css">
@@ -369,5 +374,6 @@
   void api;
 })();
 </script>
+  <script src="../assets/js/pwa-kit.js" defer></script>
 </body>
 </html>
