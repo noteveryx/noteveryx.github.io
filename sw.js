@@ -14,12 +14,17 @@
    3) 静态资源（css/js/图片/字体）走 **缓存优先 + 后台更新**：
       这些文件带 hash 或极少变动，缓存优先能秒开。
 
+   4) PWA manifest（全站唯一一份，站点根的 manifest.json）走 **缓存优先**：
+      离线时浏览器仍要读得到 manifest，否则装到主屏的应用启动白屏。
+
    缓存版本号 VERSION 改动时，用户下次打开会自动更新缓存。
+   ⚠️ manifest 内容变了（改了 id / 名字等）也要把 VERSION 加一，
+      否则缓存优先会一直给旧版本，用户加到主屏还是老样子。
    ========================================================== */
 
 'use strict';
 
-var VERSION = 'kb-v1';
+var VERSION = 'kb-v3';
 var SHELL_CACHE = 'shell-' + VERSION;
 var DATA_CACHE = 'data-' + VERSION;
 var ASSET_CACHE = 'asset-' + VERSION;
@@ -78,6 +83,16 @@ function isDoc(url) {
 /* 静态资源 —— 缓存优先 */
 function isAsset(url) {
   return /\.(css|js|png|jpg|jpeg|gif|svg|webp|ico|woff2?|ttf|otf|mp4|webm)$/i.test(url.pathname);
+}
+
+/* PWA manifest —— 缓存优先
+   全站唯一一份（站点根的 manifest.json），是「添加到主屏幕」能否离线工作的前提：
+   离线时浏览器仍要读得到 manifest，否则装到主屏的应用启动就白屏。
+
+   ⚠️ 以前是每页一份（<page>.manifest.json），现在合成一份了 ——
+      启动路径靠「省略 start_url → 浏览器用当前页 URL」实现，见 scripts/gen_manifests.py。 */
+function isManifest(url) {
+  return /\/manifest\.json$/i.test(url.pathname);
 }
 
 /* ==========================================================
@@ -173,6 +188,23 @@ self.addEventListener('fetch', function (event) {
             status: 503
           });
         });
+      })
+    );
+    return;
+  }
+
+  /* PWA manifest —— 缓存优先（离线时「添加到主屏幕」要读得到它） */
+  if (isManifest(url)) {
+    event.respondWith(
+      caches.match(req).then(function (hit) {
+        var net = fetch(req).then(function (res) {
+          if (res && res.ok) {
+            var copy = res.clone();
+            caches.open(SHELL_CACHE).then(function (c) { c.put(req, copy); });
+          }
+          return res;
+        }).catch(function () { return hit; });
+        return hit || net;
       })
     );
     return;

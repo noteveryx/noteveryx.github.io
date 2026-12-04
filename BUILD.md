@@ -41,11 +41,13 @@ knowledge-base/
 ├── update_sidebar.py          # 侧栏 + README 维护脚本
 ├── syzw_personal_index.json   # （遗留，私人索引；当前未直接被 docsify 使用）
 ├── x.html                     # 独立页面导航（常用工具 / 创作 / 氛围屏 / 交互视觉 / 游戏，自带主题与检索）
-├── manifest.json              # PWA 清单（应用名 / 图标 / 快捷方式 / standalone）—— 详见 7.8
+├── manifest.json              # PWA 清单（全站唯一一份）—— 详见 7.8.4
 ├── sw.js                      # Service Worker（离线可用 + 缓存策略）—— 详见 7.8
 ├── scripts/
-│   └── make_pwa_icons.py      # 从 logo.png 生成 PWA 图标（192/512，纯标准库实现）
+│   ├── make_pwa_icons.py      # 从 logo.png 生成 PWA 图标（192/512，纯标准库实现）
+│   └── gen_manifests.py       # 同步各页面 manifest 引用 + 校验（幂等，支持 --check）
 ├── html/                      # 独立页面（44 个，静态托管，不走 docsify）—— 逐页说明见 7.7
+│   ├── *.manifest.json ×44    # 每页一份的 PWA 清单（构建产物，gen_manifests.py 生成）
 │   ├── search.html            # 全站文档检索：自己抓 md 建索引，索引存 IndexedDB
 │   ├── tool-*.html   ×14      # 工具页（工具箱骨架 toolbox.css/js）
 │   ├── visual-*.html ×15      # 视觉页（全屏 canvas + 调色盘）
@@ -1256,15 +1258,16 @@ new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(
 
 ### 7.8 PWA 化与移动端细节（2026-12-03）
 
-#### 7.8.1 三个新增文件
+#### 7.8.1 新增文件
 
 | 文件 | 作用 |
 | --- | --- |
-| `manifest.json` | PWA 清单：应用名、图标、快捷方式、`display: standalone` |
+| `manifest.json` | **全站唯一一份** PWA 清单（站点根）—— 见 7.8.4 |
 | `sw.js` | Service Worker：离线可用 + 资源缓存策略 |
 | `assets/js/pwa-kit.js` | 注册 SW + 新版本提示条（挂到全部 46 个页面） |
 | `assets/image/pwa-192x192.png` / `pwa-512x512.png` | 安装横幅要求的图标尺寸 |
 | `scripts/make_pwa_icons.py` | 从 `logo.png` 生成上面两个尺寸 |
+| `scripts/gen_manifests.py` | 同步各页面的 manifest 引用 + 校验单份 manifest（支持 `--check`） |
 
 **图标是自己生成的**（环境里没有 Pillow）：
 `scripts/make_pwa_icons.py` 用标准库 `zlib` + `struct` 手写 PNG 编解码，
@@ -1322,17 +1325,137 @@ python scripts\make_pwa_icons.py
 开不出来就摆一个底部提示条，里面放真实的 `<a target="_blank">` ——
 用户点它就是一次真实手势，任何浏览器都不会拦。
 
-#### 7.8.4 PWA 相关坑
+#### 7.8.4 单份 manifest（让「添加到主屏幕」从当前页启动）
+
+**要解决的问题**：用户从任意页面点「添加到主屏幕」，装完点图标应该回到**那个页面**，
+而不是每次都跳回 `./index.html`。
+
+**解法**：**全站一份 manifest（站点根的 `manifest.json`），并且故意不写 `start_url`。**
+
+这不是偷懒，是规范规定的标准行为：
+
+**W3C 规范**（WD 2026-12-01 §1.10 `start_url` 处理算法）：
+
+> 1. Set `manifest["start_url"]` to document URL.
+> 2. If `json["start_url"]` doesn't exist or is not a string, return.
+
+**Chromium 源码**（`third_party/blink/renderer/modules/manifest/manifest_parser.cc`）：
+
+```cpp
+KURL start_url = ParseURL(object, "start_url", manifest_url_, kSameOriginOnly);
+if (start_url.IsEmpty()) {
+  return std::make_pair(document_url, ParseStartUrlResult::kDefaultDocumentUrl);
+}
+```
+
+—— **省略 `start_url` 时，浏览器就用「引用这份 manifest 的那个页面」的 URL**。
+所以单份 manifest 也能做到「从当前页启动」。
+
+**iOS Safari 更简单**：它本来就完全忽略 `start_url`，始终用当前页面 URL。
+
+##### 为什么必须显式写 `id`
+
+省略 `id` 时，浏览器用 `start_url` 推导应用身份（规范 §1.11 第 1 步：
+`Set manifest["id"] to manifest["start_url"]`）。而 `start_url` = 当前页 URL ——
+于是**从不同页面安装会得到不同的 app id**，等于装出 46 个各自独立的「知识库」。
+
+写死 `"id": "/knowledge-base"` 后，无论从哪个页面安装，都是同一个应用：
+
+```
+/knowledge-base   ← id（固定，应用身份）
+scope: ./         ← 全站都在应用范围内
+（无 start_url）   ← 启动路径跟随「安装时的那个页面」
+```
+
+实测（Chromium 158，CDP `Page.getAppManifest`）：
+
+| 打开的页面 | 解析出的 startUrl | id | scope |
+| --- | --- | --- | --- |
+| `index.html` | `/index.html#/` | `/knowledge-base` | `/` |
+| `html/tool-paint.html` | `/html/tool-paint.html` | `/knowledge-base` | `/` |
+| `html/game-gomoku.html` | `/html/game-gomoku.html` | `/knowledge-base` | `/` |
+| `html/search.html` | `/html/search.html` | `/knowledge-base` | `/` |
+
+**四页 startUrl 各不相同（从自己启动），id 完全一致（同一个应用）。**
+
+##### ⚠️ 一个必须知道的实现差异
+
+Chromium 的安装性判定（`components/webapps/browser/installable/installable_evaluator.cc`
+`HasValidStartUrl`）有两条路径：
+
+```cpp
+case InstallableCriteria::kValidManifestWithIcons:
+case InstallableCriteria::kValidManifestIgnoreDisplay:
+  return manifest && manifest->has_valid_specified_start_url();  // 严格：要显式写 start_url
+case InstallableCriteria::kImplicitManifestFieldsHTML:
+  return manifest || metadata.application_url.is_valid();         // 宽松：有 manifest 就行
+```
+
+- **严格路径**（Chrome 桌面版地址栏的「安装」图标 / Android 的安装横幅）
+  要求 manifest 里**显式**有 `start_url`。
+- **宽松路径**（Chrome/Edge 的「⋮ → 添加到主屏幕」菜单，iOS 的分享菜单）
+  只要有合法 manifest 就通过。
+
+所以本方案**「添加到主屏幕」菜单一定可用**；但**想要 Chrome 自动弹安装横幅，
+需要给 manifest 加回 `start_url`**（代价是启动路径固定）。
+
+当前选择：不写 `start_url`，优先保证「从当前页启动」这个核心需求。
+若以后要自动横幅，在 `manifest.json` 里加 `"start_url": "./index.html"` 即可
+（这时启动路径会固定回首页，`scripts/gen_manifests.py --check` 会提示该字段不该存在）。
+
+##### 各页面的引用方式
+
+```
+index.html / x.html   → <link rel="manifest" href="./manifest.json">
+html/<page>.html      → <link rel="manifest" href="../manifest.json">
+```
+
+manifest 自身在站点根，里面的 `icons` / `shortcuts` 路径都写 `./`（相对站点根）——
+**与哪个页面引用它无关**，换域名或部署到子路径都不会失效。
+
+由 `scripts/gen_manifests.py` 维护（**幂等**，可重复执行）：
+
+```powershell
+python scripts\gen_manifests.py           # 同步引用 + 校验
+python scripts\gen_manifests.py --check   # 只校验
+```
+
+脚本还会检查：manifest 里不能有 `start_url`、必须有 `id`、`scope` 要覆盖全站、
+`icons` 要齐 192/512、各页面引用路径正确、有没有残留的多余 `.manifest.json`。
+
+**iOS 单独说一句**：iOS Safari **不读 manifest 的 `name`**，只认
+`<meta name="apple-mobile-web-app-title">`。所以脚本会把这个 meta 按页面标题同步改成短名 ——
+不改的话，iOS 上添加到主屏的名字还是清一色「知识库」。
+`short_name` 有 12 字符上限，脚本按 `·` `|` ` - ` 等分隔符截断。
+
+#### 7.8.5 PWA 相关坑
 
 - **`file://` 下不能注册 SW**：本地双击打开 html 会报错。
   `pwa-kit.js` 里判断 `location.protocol === 'file:'` 直接跳过。
 - **iOS Safari 不支持 SW 注册**（iOS 16.4 起才支持，且仍有限制）：
   那里只靠 `manifest.json` 提供「添加到主屏幕」，`apple-mobile-web-app-capable` 提供全屏。
 - **相对路径层级**：`html/` 下的页面引用 `../manifest.json`、`../assets/js/pwa-kit.js`；
-  根目录的 `index.html` / `x.html` 用 `manifest.json`、`assets/js/pwa-kit.js`。
-  用脚本批量注入时**必须按目录层级分别处理**，写死一套路径会让另外一半 404。
+  根目录的 `index.html` / `x.html` 用 `./manifest.json`、`assets/js/pwa-kit.js`。
+  ⚠️ 路径是相对**页面自己所在目录**，不是相对站点根 ——
+  `html/game-gomoku.html` 里要写 `../manifest.json`，
+  写成 `manifest.json` 会被解析成 `html/manifest.json` → 404。
+- **manifest 里绝对不能有 `start_url`**：一写死，启动路径就固定回首页，
+  「从当前页启动」的效果没了。`scripts/gen_manifests.py --check` 会查这一条。
+- **manifest 里必须有 `id`**：省略 `id` 时应用身份 = `start_url` = 当前页 URL，
+  从不同页面安装会装出多个独立应用（看起来像「装了好几个知识库」）。
+- **规范说 start_url 可选，但 Chromium 的安装横幅要求它显式存在**：
+  `installable_evaluator.cc` 的 `HasValidStartUrl` 里，
+  严格路径用 `has_valid_specified_start_url()`，宽松路径（添加到主屏幕菜单）才放行。
+  详见 7.8.4。
 - **SW 更新不要偷偷来**：有新版本时弹提示条让用户点「立即更新」，
   直接 `skipWaiting` + reload 会打断正在看的内容。
+- **改了 manifest 内容要把 `sw.js` 的 `VERSION` 加一**：
+  manifest 走缓存优先，版本号不变的话旧 manifest 会被一直复用，
+  用户加到主屏还是老样子。当前是 `kb-v3`。
+- **批量改 head 的脚本必须幂等**：早期版本用正则定位插入点，
+  匹配到的是标签开头而不是整行，插入时把 `<meta ...>` 从中间劈开了，页面直接损坏。
+  现在的做法是「先把所有 PWA 标签**整行删掉**，再按固定模板整体插入」。
+  改这类脚本前先想清楚重跑一遍会发生什么。
 
 ---
 
