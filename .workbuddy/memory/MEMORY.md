@@ -23,6 +23,14 @@
 - 排查令牌的完整套路：解密 connector-states.json/.v3.json → workbuddy.db 全表 sqlite 扫 `lx_at_` → 全目录 grep → 逐个 curl initialize 实测 → 认证头变体测试
 - 直连脚本 `.workbuddy/tmp_lx/`（lxmcp.js / sync.js / import2.js）可复用；`import2.js` 读 `diff.json`（不是 diff_out.json），内置 import_result.json 断点续传
 
+## 最近执行（2026-12-07）
+- 侧边栏+README：1094 篇，12 个一级栏目，最新 2026-12-07，今日新增 3 篇；本地 md 1096 == 侧边栏链接 1096，差集 0
+- 乐享增量同步：本轮导入 1 篇（信息系统项目管理师 2026-12-07 → entry 53913ea5487342f5816ee1d0029d4e2e）；寓言故事/视频文案 12-07 由外部进程上传已存在；14 目录缺口 0
+- 资料库同步：两轮累计新增 3 篇，失败 0；复验资料库文档节点 1096 个（成功 1096 / 失败 0）
+- **方法论再验证**：12-07 执行窗口内 6 分钟落盘 3 篇文档，连续复跑 3 轮 Step 1/2/3 才收敛 → 跑完 Step 3 必须核对 mtime
+- **MCP 调用坑**：`entry_list_children` 参数名是 `parent_id`（不是 parent_entry_id），space_id 可省略
+- 完整导入 ID 列表见 automation memory.md（2026-12-07 条目）
+
 ## 最近执行（2026-12-03）
 - 侧边栏+README 更新：1080 篇，12 个一级栏目，最新 2026-12-04，今日新增 4 篇
 - 乐享增量同步：真实缺口 2 篇（视频文案 2026-12-03 由外部进程上传为 kb_file；信息系统项目管理师 2026-12-03 → entry 4768e7a25d9f4458b8f22bcd7e47cc50），复验缺口归零（本地 1080）
