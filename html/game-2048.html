@@ -23,7 +23,8 @@
   /* 提示条：玩法说明 */
   .tip{
     position:fixed;z-index:12;left:50%;transform:translateX(-50%);
-    bottom:calc(74px + env(safe-area-inset-bottom));
+    /* bottom 由 game-kit.css 的 body.gk-has-dpad .tip 统一接管：
+       本页有方向键手柄，提示条必须让到手柄上方（原来写死 74px 会压在手柄上） */
     font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.58);
     pointer-events:none;user-select:none;white-space:nowrap;
   }

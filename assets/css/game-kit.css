@@ -291,16 +291,99 @@ body.gk-page > canvas {
 .gk-dright { grid-area: 2 / 3 / 3 / 4; }
 .gk-ddown { grid-area: 3 / 2 / 4 / 3; }
 
+/* ---------- 提示条让位方向键手柄（宽屏） ----------
+   手柄 3 行 38px + 2 个 4px 间距 = 122px，贴 bottom:16px，占据 16~138px。
+   2048 / 贪吃蛇原本把 .tip 放在 bottom:74px，正好压在手柄中间，
+   文字和 ◀▼▶ 按钮叠在一起，触屏点按会误触。
+   这里统一抬到手柄上方；窄屏（按钮放大到 44px）由下面的媒体查询覆盖。 */
+body.gk-has-dpad .tip {
+  bottom: calc(152px + env(safe-area-inset-bottom));
+}
+
 /* ---------- 窄屏 ---------- */
 @media (max-width: 420px) {
   .gk-hud { left: calc(58px + env(safe-area-inset-left)); max-width: calc(100vw - 120px); }
   .gk-stat { padding: 4px 9px 5px; min-width: 46px; }
   .gk-val { font-size: 13.5px; }
-  .gk-dpad { grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px); }
+  /* 按钮从 34px 提到 44px：34px 只有推荐触控目标（44×44）的 77%，
+     2048 / 贪吃蛇这类需要连续快速点按的游戏容易按空。 */
+  .gk-dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); }
   .gk-label { font-size: 10px; letter-spacing: .22em; }
+
+  /* 提示条在窄屏必须允许换行：各游戏页的 .tip 都是 white-space:nowrap，
+     最长的 2048 / 贪吃蛇有 36 字符（约 300px@10px），在 320px 屏上会左右溢出屏幕。
+     特异性写成 body.gk-page .tip（0,2,1）才能压过各页自己 <style> 里的 .tip（0,1,0）。 */
+  body.gk-page .tip {
+    white-space: normal;
+    max-width: calc(100vw - 32px);
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  /* 有方向键手柄的游戏，提示条要让到手柄上方。
+     手柄 3 行 44px + 2 个 4px 间距 = 140px，贴 bottom:16px，占据 16~156px；
+     2048 / 贪吃蛇原本把 .tip 放在 bottom:74px，正好压在手柄中间。
+     窄屏下两者水平也重叠（420px 屏：手柄占 266~406px，提示条占 60~360px）。 */
+  body.gk-has-dpad .tip {
+    bottom: calc(172px + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- 横屏提示遮罩 ----------
+   12 个游戏的逻辑画布都是 480×720（竖屏 2:3），内核用 min(vw/LW, vh/LH) 做 letterbox。
+   手机横屏（如 844×390）时 scale ≈ 0.54，画布只剩 260×390，屏占比不到 1/3，
+   触控目标同步缩小一半以下 —— 与其留大片黑边，不如提示竖屏游玩。
+   只在「横屏 + 矮屏 + 触屏」时出现：桌面浏览器窗口再扁也不会被遮，
+   iPad 横屏（768px 高）空间充足，同样不受影响。
+   z-index 45：高于 .gk-overlay(30)，盖住画布与 HUD / D-pad；
+   低于 .gk-back(50) —— 横屏时用户仍必须能点返回离开页面，不能把人困住。 */
+.gk-rotate {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--gk-bg, #05070e);
+  text-align: center;
+}
+.gk-rotate[hidden] { display: none; }
+.gk-rotate-card { max-width: 280px; }
+.gk-rotate-ico {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--gk-accent, #635bff);
+}
+.gk-rotate-ico svg {
+  width: 44px;
+  height: 44px;
+  display: block;
+  animation: gkRotateHint 2.4s ease-in-out infinite;
+}
+.gk-rotate-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 6px;
+}
+.gk-rotate-sub {
+  font-size: .8rem;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, .58);
+}
+@keyframes gkRotateHint {
+  0%, 20% { transform: rotate(0deg); }
+  50%, 80% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
 }
 
 /* ---------- 减少动效 ---------- */
 @media (prefers-reduced-motion: reduce) {
   .gk-overlay.in .gk-card { animation: none; }
+  .gk-rotate-ico svg { animation: none; }
 }

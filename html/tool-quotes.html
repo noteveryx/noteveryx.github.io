@@ -97,7 +97,11 @@
   /* ---------- 自己写一句 ---------- */
   .addbox{display:flex;gap:8px;margin:0 0 14px;}
   .addbox input{
-    flex:1;min-width:0;font-family:inherit;font-size:14px;color:var(--text);
+    flex:1;min-width:0;font-family:inherit;color:var(--text);
+    /* 必须 >= 16px：iOS Safari 对字号小于 16px 的输入框聚焦时会自动放大整页，
+       页面被撑大、滚动位置跳走。只在窄屏媒体查询里提字号不够 —— iPad 横屏
+       宽度超过 760px 同样会触发，所以基准值直接设 16px（与 tool-delta-escort 一致）。 */
+    font-size:16px;
     background:var(--card);border:1px solid var(--line);border-radius:12px;
     padding:12px 13px;outline:none;transition:border-color .16s ease;
   }

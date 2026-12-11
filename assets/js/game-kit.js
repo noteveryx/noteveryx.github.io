@@ -305,6 +305,23 @@
     body.appendChild(overlay);
     if (opts.dpad !== false) body.appendChild(dpad);
     body.classList.add('gk-page');
+    // 标记「本页有方向键手柄」：手柄固定在右下角且占 140px 高，
+    // 各页 .tip 的 bottom 需要让到它上方（见 game-kit.css 的 gk-has-dpad 规则）
+    if (opts.dpad !== false) body.classList.add('gk-has-dpad');
+
+    /* ---------- 横屏提示遮罩 ----------
+       逻辑画布固定 480×720（竖屏 2:3），横屏时 letterbox 后画布只占约 1/3 屏，
+       触控目标同步缩小一半以下 —— 横屏下直接提示竖屏游玩，并让游戏停住。 */
+    var rotateEl = el('div', 'gk-rotate');
+    rotateEl.hidden = true;
+    rotateEl.setAttribute('role', 'alert');
+    rotateEl.innerHTML =
+      '<div class="gk-rotate-card">' +
+        '<div class="gk-rotate-ico">' + svg('<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M20 12a8 8 0 0 1-8 8"/>', 44, false) + '</div>' +
+        '<div class="gk-rotate-title">请竖屏游玩</div>' +
+        '<div class="gk-rotate-sub">这款游戏是竖屏布局，横屏时画面会被压得很小。请把设备转回竖屏。</div>' +
+      '</div>';
+    body.appendChild(rotateEl);
 
     function dirKey(d) {
       return { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[d];
@@ -507,6 +524,9 @@
     function onKeyDown(e) {
       if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
       var k = e.key;
+      // 横屏遮罩期间键盘一律不驱动游戏：遮罩盖住了画面，
+      // 但 keydown 挂在 document 上收不到遮挡 —— 不挡的话按空格会在遮罩后面偷偷开局 / 恢复
+      if (wasRotated) return;
       // 焦点落在覆盖层 / 调色板面板的按钮上时，空格归那个按钮用
       // （面板弹出时游戏已暂停或静默暂停，空格没有别的用途）
       if (e.target && e.target.closest && e.target.closest('.gk-overlay button, .pk-panel button')) return;
@@ -664,9 +684,44 @@
     function onVisibility() {
       if (document.hidden && state === 'playing') api.pause();
     }
+
+    /* ---------- 横屏判定 ----------
+       三个条件同时满足才提示，避免误伤：
+         · 宽 > 高          —— 确实是横屏
+         · 高 <= 520        —— 矮屏；iPad 横屏（768px 高）空间充足，不该被遮
+         · (pointer:coarse) —— 主输入是手指。只能用它判断触屏，不能再用 max-width 兜底：
+                              那会把「PC 上把浏览器窗口拖窄拖扁」也当成手机横屏，
+                              桌面用户平白无故被遮罩挡住（实测 800×400 的桌面窄窗会误触发）。 */
+    var ROTATE_MQ = global.matchMedia
+      ? global.matchMedia('(orientation: landscape) and (max-height: 520px) and (pointer: coarse)')
+      : null;
+    var wasRotated = false;
+    var rotPaused = false;   // 标记「这次暂停是横屏遮罩造成的」，只有这样才自动恢复
+
+    function syncRotate() {
+      var on = !!(ROTATE_MQ && ROTATE_MQ.matches);
+      if (on === wasRotated) return;
+      wasRotated = on;
+      rotateEl.hidden = !on;
+      if (on) {
+        // 横屏时静默暂停：遮罩已经盖住画面，不需要再弹一层「已暂停」面板
+        if (state === 'playing') { api.pause(true); rotPaused = true; }
+      } else if (rotPaused && state === 'paused') {
+        // 只恢复「自己暂停的」那一局。玩家手动暂停 / 切后台暂停时
+        // 面板还盖着，此时 silent resume 会让游戏在面板后面偷偷跑起来。
+        rotPaused = false;
+        if (!panelOpen()) api.resume(true);
+      }
+    }
+
     global.addEventListener('resize', onResize, { passive: true });
     global.addEventListener('orientationchange', onOrientation);
     document.addEventListener('visibilitychange', onVisibility);
+    if (ROTATE_MQ) {
+      if (ROTATE_MQ.addEventListener) ROTATE_MQ.addEventListener('change', syncRotate);
+      else if (ROTATE_MQ.addListener) ROTATE_MQ.addListener(syncRotate);   // Safari < 14
+      syncRotate();
+    }
 
     /* 初始 */
     best = loadBest();
@@ -699,9 +754,14 @@
       global.removeEventListener('resize', onResize);
       global.removeEventListener('orientationchange', onOrientation);
       document.removeEventListener('visibilitychange', onVisibility);
+      if (ROTATE_MQ) {
+        if (ROTATE_MQ.removeEventListener) ROTATE_MQ.removeEventListener('change', syncRotate);
+        else if (ROTATE_MQ.removeListener) ROTATE_MQ.removeListener(syncRotate);
+      }
       if (panelObs) { panelObs.disconnect(); panelObs = null; }
       if (lpTimer) { clearTimeout(lpTimer); lpTimer = 0; }
-      [back, label, tools, hud, overlay, dpad].forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); });
+      [back, label, tools, hud, overlay, dpad, rotateEl].forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); });
+      body.classList.remove('gk-page', 'gk-has-dpad');
     };
 
     return api;

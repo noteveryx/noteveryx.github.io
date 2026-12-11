@@ -75,7 +75,10 @@
   .fld{display:flex;flex-direction:column;gap:6px;}
   .fld > label{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.04em;}
   select,input[type="text"]{
-    width:100%;font-family:inherit;font-size:14px;color:var(--text);
+    width:100%;font-family:inherit;color:var(--text);
+    /* 必须 >= 16px：iOS Safari 对字号小于 16px 的输入框 / select 聚焦时会自动放大整页，
+       页面被撑大、滚动位置跳走（原来的 14px 在 iPhone / iPad 上都会触发）。 */
+    font-size:16px;
     background:var(--bg1);border:1px solid var(--line);border-radius:10px;
     padding:9px 11px;outline:none;
     transition:border-color .16s ease;
