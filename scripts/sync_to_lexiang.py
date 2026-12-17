@@ -23,6 +23,7 @@ TOKEN_FILE = "C:/tmp/lx_token.txt"
 URL = "https://mcp.lexiang-app.com/mcp"
 SPACE_ID = "1a973c76f7c84028b822fa4b6c077d11"
 ROOT_ID = "642346cd69904ba0920d432033a12e69"
+EXPECT_USER_ID = "94351d28581911f19afdc6a6966f409e"
 PROGRESS = os.path.join(TMP, "import_full_progress_20261127.json")
 
 # 目录名 -> (乐享 parent entry_id, 本地相对路径, 存储类型)
@@ -84,6 +85,18 @@ def init():
                         "clientInfo": {"name": "kb-sync-lexiang", "version": "1"}})
 
 
+def whoami():
+    """校验当前令牌身份必须是「绅士」账号，不匹配直接抛错，绝不 fallback 到其他空间。"""
+    info = call("whoami", {})
+    if info.get("code") not in (0, None):
+        raise RuntimeError("whoami failed: %s" % json.dumps(info, ensure_ascii=False)[:400])
+    data = info.get("data") or info
+    uid = str(data.get("id") or data.get("user_id") or (data.get("user") or {}).get("id") or "")
+    if uid and uid != EXPECT_USER_ID:
+        raise RuntimeError("账号空间不匹配: 当前 %s, 期望 %s" % (uid, EXPECT_USER_ID))
+    return data
+
+
 def call(tool_name, arguments):
     res = rpc("tools/call", {"name": "call_tool",
                               "arguments": {"tool_name": tool_name, "arguments": arguments}})
@@ -105,18 +118,51 @@ def call(tool_name, arguments):
 # ---------------------------------------------------------------- 令牌
 
 def ensure_token():
-    """令牌有效期约 1 天，过期时自动重新解密。"""
+    """令牌有效期约 1 天。已存在的令牌先实测，失效则强制重新解密并再实测一次。"""
+    tok = ""
     if os.path.exists(TOKEN_FILE):
         with io.open(TOKEN_FILE, encoding="utf-8") as f:
             tok = f.read().strip()
-        if tok:
+    if tok and token_valid(tok):
+        return tok
+
+    print("令牌缺失或已失效，重新解密 ...", file=sys.stderr)
+    for script in ("decrypt_lx.py", "decrypt_lx.js"):
+        sp = os.path.join(TMP, script)
+        if not os.path.exists(sp):
+            continue
+        if script.endswith(".py"):
+            os.system('python "%s"' % sp)
+        else:
+            os.system('node "%s"' % sp)
+        if os.path.exists(TOKEN_FILE):
+            with io.open(TOKEN_FILE, encoding="utf-8") as f:
+                tok = f.read().strip()
+        if tok and token_valid(tok):
+            print("重新解密成功，令牌可用", file=sys.stderr)
             return tok
-    script = os.path.join(TMP, "decrypt_lx.py")
-    if not os.path.exists(script):
-        raise RuntimeError("令牌解密脚本缺失: %s" % script)
-    os.system('python "%s"' % script)
-    with io.open(TOKEN_FILE, encoding="utf-8") as f:
-        return f.read().strip()
+
+    raise RuntimeError(
+        "乐享令牌不可用：重新解密后仍被服务端拒绝（invalid or expired token）。"
+        "需要在 WorkBuddy 客户端「连接器中心」对乐享重新完成授权（OAuth），"
+        "脚本无法自行获取 refresh token。")
+
+
+def token_valid(tok):
+    """对乐享 MCP 发一次 initialize 探针，确认令牌是否被服务端接受。"""
+    payload = {"jsonrpc": "2.0", "id": 0, "method": "initialize",
+               "params": {"protocolVersion": "2024-11-05", "capabilities": {},
+                          "clientInfo": {"name": "kb-sync-probe", "version": "1"}}}
+    req = urllib.request.Request(
+        URL, data=json.dumps(payload).encode("utf-8"),
+        headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json",
+                 "Accept": "application/json, text/event-stream"},
+        method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=45) as r:
+            return r.status == 200
+    except Exception:
+        return False
 
 
 # ---------------------------------------------------------------- 读写
@@ -189,7 +235,8 @@ def upload_file(name, parent_entry_id, file_path):
 def upload_page(name, parent_entry_id, file_path):
     content = io.open(file_path, encoding="utf-8").read()
     r = call("entry_create_entry", {"entry_type": "page",
-                                    "parent_entry_id": parent_entry_id, "name": name})
+                                    "parent_entry_id": parent_entry_id, "name": name,
+                                    "space_id": SPACE_ID})
     if r.get("code") not in (0, None):
         raise RuntimeError("create page failed: %s" % json.dumps(r, ensure_ascii=False)[:500])
     ent = (r.get("data") or {}).get("entry") or {}
@@ -197,7 +244,8 @@ def upload_page(name, parent_entry_id, file_path):
     if not eid:
         raise RuntimeError("no entry id: %s" % json.dumps(r, ensure_ascii=False)[:400])
     up = call("block_update_page", {"entry_id": eid, "command": "replace_content",
-                                    "content_format": "markdown", "new_str": content})
+                                    "content_format": "markdown", "new_str": content,
+                                    "space_id": SPACE_ID})
     if up.get("_raw") and "succeeded" not in up["_raw"]:
         raise RuntimeError("update_page failed: %s" % json.dumps(up, ensure_ascii=False)[:400])
     return {"entry_id": eid, "size": len(content.encode("utf-8")), "kind": "page"}
@@ -246,6 +294,15 @@ def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "--sync"
     TOKEN = ensure_token()
     init()
+
+    # 身份防错：必须确认是「绅士」账号，否则立即停止，绝不 fallback 到其他空间
+    try:
+        me = whoami()
+    except Exception as e:
+        print("whoami 校验未通过，终止同步: %s" % e, file=sys.stderr)
+        raise
+    print("身份校验通过: %s (%s)" % (
+        me.get("name") or me.get("nickname") or "-", EXPECT_USER_ID), file=sys.stderr)
 
     items, local_map, remote_map = plan()
 

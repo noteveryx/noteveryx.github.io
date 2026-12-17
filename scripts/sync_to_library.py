@@ -174,7 +174,47 @@ def create_folder(title, parent_id=None, space_id=SPACE_ID):
 
 
 def create_doc(title, content_file, parent_id=None, space_id=SPACE_ID, dry_run=False):
-    args = [os.path.join(LIB, "doc", "create_doc.py"),
+    """创建资料库文档。
+
+    客户端 5.13.1 起，原 doc/create_doc.py 已被 doc/scripts/document.py 取代，
+    且输出格式从 KS_DOC_CREATE\\t... 改为 JSON。两种格式都兼容，
+    并按优先级探测脚本路径，避免客户端升级后失效。
+    """
+    candidates = [
+        os.path.join(LIB, "doc", "scripts", "document.py"),   # 5.13.1+ 新版
+        os.path.join(LIB, "doc", "create_doc.py"),             # 旧版
+    ]
+    script = next((c for c in candidates if os.path.isfile(c)), None)
+    if script is None:
+        raise RuntimeError("建文档失败: 找不到 document.py / create_doc.py（LIB=%s）" % LIB)
+
+    if script.endswith("document.py"):
+        args = [script, "create",
+                "--title", title, "--content-file", content_file,
+                "--space-id", space_id]
+        if parent_id:
+            args += ["--parent-id", parent_id]
+        if dry_run:
+            args += ["--dry-run"]
+        out, err, rc = run_cmd(args, timeout=300)
+        if not out.strip():
+            raise RuntimeError("建文档失败: %s" % err[:300])
+        try:
+            payload = json.loads(out.strip().splitlines()[-1])
+        except Exception:
+            raise RuntimeError("建文档异常: %s" % out[:300])
+        if payload.get("error"):
+            raise RuntimeError("建文档失败: %s" % str(payload["error"])[:300])
+        data = payload.get("data") or {}
+        if dry_run:
+            return {"dry_run": True, "raw": payload}
+        node = data.get("nodeBlockId") or data.get("node_id")
+        if not node:
+            raise RuntimeError("建文档异常: 响应无 nodeBlockId %s" % json.dumps(data, ensure_ascii=False)[:300])
+        return {"node_id": node, "kind": data.get("nodeKind") or "doc",
+                "url": data.get("url") or ""}
+
+    args = [script,
             "--title", title, "--content-file", content_file, "--space-id", space_id]
     if parent_id:
         args += ["--parent-id", parent_id]
