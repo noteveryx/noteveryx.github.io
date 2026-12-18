@@ -65,7 +65,8 @@ space_id `1a973c76f7c84028b822fa4b6c077d11`（Not_Every）｜root_entry_id `6423
 - **Windows curl `--data-binary @C:\path` 会吞反斜杠** → 改用 Python urllib 做 PUT
 - 令牌有效期约 1 天；`.credentials.v3.json` 的 mcpOAuth 无乐享 refresh token → **无法自动续期**
 - `list_installed_plugins` 的 status **不可信**，必须实测 initialize HTTP 200
-- 无人值守恢复路径：`workbuddy_request_mcp_connection` 返回 skipped、`reconnect_plugin` 被拒 → 只能人工在客户端「连接器中心」对乐享重新授权（OAuth）或重启客户端
+- **（2026-12-18 验证）令牌虽无 refresh token，但 `ensure_token()` 强制重新解密可拿到新令牌** —— 12-17 因 401 阻塞、12-18 自动恢复成功（重新解密得到 `lx_at_zF-I-L...`）。结论：**令牌失效不再需要人工 OAuth 授权，直接重跑脚本即可**
+- 无人值守恢复路径（仅当重新解密也失败时）：`workbuddy_request_mcp_connection` 返回 skipped、`reconnect_plugin` 被拒 → 人工在客户端「连接器中心」对乐享重新授权（OAuth）或重启客户端
 - 排查令牌套路：解密 connector-states.json/.v3.json → workbuddy.db 全表 sqlite 扫 `lx_at_` → 全目录 grep → 逐个 curl initialize 实测 → 认证头变体测试
 - MCP 调用注意：`entry_list_children` 参数名是 `parent_id`（不是 parent_entry_id），space_id 可省略（靠 parent_entry_id 隐式限定空间）；乐享普遍存在同名重复条目（历史遗留，**不要删**）
 - **（2026-12-17）脚本已加固，人工授权后可直接跑通**：
@@ -79,9 +80,11 @@ space_id `1a973c76f7c84028b822fa4b6c077d11`（Not_Every）｜root_entry_id `6423
 - 软考 7 个子科目文件夹会识别为子分组
 - README 统计：总文章数、最后更新日期、今日新增
 - README 口径比侧边栏链接口径少 2（顶层 index 计入 README），差 2 属正常
+- **侧边栏含 1 个 docsify 首页链接 `/`** → 侧边栏链接总数 = 本地 md 数 + 1。用 `.workbuddy/tmp_lx/diff_check.py` 做双向差集时须排除该链接，否则误判「侧边栏有、本地无」
 
 ## 执行窗口落盘问题（关键方法论）
 - 本地文档在自动化执行窗口内**持续产出**，单次执行无法一次覆盖
 - **跑完 Step 3 必须核对文件 mtime**（`find docs -name "*.md" -newermt "<启动时间>"`），有新文件则复跑 Step 1/2/3，直到收敛
 - 补传前必须重新 stat 文件大小（文件可能被追加写入，不能沿用先前的字节数）
 - 历史多次验证：需连续复跑 2~3 轮才完全收敛
+- **全链路收敛判据**（2026-12-18 验证）：侧边栏文档链接数 == 本地 md 数 == 资料库节点数；乐享另用 `sync_to_lexiang.py --verify` 独立复跑确认缺口为 0
