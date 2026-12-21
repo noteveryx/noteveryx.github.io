@@ -268,9 +268,23 @@ def natural_sort_key(name):
     parts = re.split(r'(\d+)', name)
     return [int(p) if p.isdigit() else p.lower() for p in parts]
 
+def is_doc_md(fn):
+    """只认正式 Markdown 文档，跳过隐藏文件与 .tmp_*.md 等生成器分片。
+
+    外部生成器会先写 .tmp_xxx.md 分片再合并成正式文件，
+    直接扫 *.md 会把分片写进侧边栏。
+    """
+    if not fn.endswith('.md'):
+        return False
+    if fn.startswith('.') or fn.startswith('tmp') or fn.startswith('~'):
+        return False
+    if '.tmp' in fn or fn.endswith('.part1'):
+        return False
+    return True
+
 def scan_folder(path):
     """扫描文件夹，返回 md 文件列表（日期倒序）"""
-    files = [f for f in os.listdir(path) if f.endswith('.md')]
+    files = [f for f in os.listdir(path) if is_doc_md(f)]
     return sorted(files, key=natural_sort_key, reverse=True)
 
 def collect_all_files():
@@ -285,12 +299,12 @@ def collect_all_files():
                 sub_path = os.path.join(top_path, sub_item)
                 if os.path.isdir(sub_path) and not sub_item.startswith('.'):
                     for f in os.listdir(sub_path):
-                        if f.endswith('.md'):
+                        if is_doc_md(f):
                             rel = f'docs/{top_item}/{sub_item}'
                             all_files.append((rel, top_item, sub_item, f))
         else:
             for f in os.listdir(top_path):
-                if f.endswith('.md'):
+                if is_doc_md(f):
                     rel = f'docs/{top_item}'
                     all_files.append((rel, top_item, '', f))
     return all_files

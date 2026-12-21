@@ -66,7 +66,9 @@ space_id `1a973c76f7c84028b822fa4b6c077d11`（Not_Every）｜root_entry_id `6423
 - 令牌有效期约 1 天；`.credentials.v3.json` 的 mcpOAuth 无乐享 refresh token → **无法自动续期**
 - `list_installed_plugins` 的 status **不可信**，必须实测 initialize HTTP 200
 - **（2026-12-18 验证）令牌虽无 refresh token，但 `ensure_token()` 强制重新解密可拿到新令牌** —— 12-17 因 401 阻塞、12-18 自动恢复成功（重新解密得到 `lx_at_zF-I-L...`）。结论：**令牌失效不再需要人工 OAuth 授权，直接重跑脚本即可**
-- 无人值守恢复路径（仅当重新解密也失败时）：`workbuddy_request_mcp_connection` 返回 skipped、`reconnect_plugin` 被拒 → 人工在客户端「连接器中心」对乐享重新授权（OAuth）或重启客户端
+- **（2026-12-21 验证）`reconnect_plugin` 超时 ≠ 失败** —— 12-21 重新解密后仍 401，调 `reconnect_plugin` 返回**超时**，但 connector-states 已于后台刷新落盘（09:25:10），再次解密得到新令牌 `lx_at_MuAOqWFo...` 实测 initialize **HTTP 200** → 直接重跑脚本即通过
+  - **纪律：任何令牌恢复动作后，必须重新解密 connector-states 再实测 initialize，不能凭工具返回值判断成败**
+  - 无人值守恢复路径（仅当重新解密也失败时）：`workbuddy_request_mcp_connection` 返回 skipped、`reconnect_plugin` 被拒 → 人工在客户端「连接器中心」对乐享重新授权（OAuth）或重启客户端
 - 排查令牌套路：解密 connector-states.json/.v3.json → workbuddy.db 全表 sqlite 扫 `lx_at_` → 全目录 grep → 逐个 curl initialize 实测 → 认证头变体测试
 - MCP 调用注意：`entry_list_children` 参数名是 `parent_id`（不是 parent_entry_id），space_id 可省略（靠 parent_entry_id 隐式限定空间）；乐享普遍存在同名重复条目（历史遗留，**不要删**）
 - **（2026-12-17）脚本已加固，人工授权后可直接跑通**：
@@ -82,9 +84,25 @@ space_id `1a973c76f7c84028b822fa4b6c077d11`（Not_Every）｜root_entry_id `6423
 - README 口径比侧边栏链接口径少 2（顶层 index 计入 README），差 2 属正常
 - **侧边栏含 1 个 docsify 首页链接 `/`** → 侧边栏链接总数 = 本地 md 数 + 1。用 `.workbuddy/tmp_lx/diff_check.py` 做双向差集时须排除该链接，否则误判「侧边栏有、本地无」
 
+## ⭐ 同名条目「内容已变旧」需要原地更新（脚本只按文件名判存在，不覆盖）
+- 两个同步脚本的缺口判定只比较**文件名**，本地同名文档被重写/追加后，远端仍是旧内容 → 执行窗口内必须对受影响篇目做一次原地更新
+- 乐享侧：`.workbuddy/tmp_lx/update_remote.py`
+  - `file_apply_upload(file_id=target_id, parent_entry_id=自身 entry_id)` → 在同一 entry 新建 revision，**不产生重复条目**（`created_at` 不变、`edited_at` 前进）
+- 资料库侧：`.workbuddy/tmp_lx/update_library_doc.py`
+  - library skill `document.py create --node-id <已有节点ID>` → 整体替换，返回 `overwrite_status: overwritten`，节点 ID 不变
+  - **踩坑**：`lib.run_cmd()` 内部已带 `sys.executable`，**不要重复加解释器**（否则 SyntaxError: Non-UTF-8 code）
+- 判定远端内容变旧：远端尺寸明显小于本地且本地仍在增长（`file_download_file` 报 50021011 不可用，改用 `entry_describe_entry` 的 `created_at`/`edited_at` + 覆盖后的 `overwrite_status` 佐证）
+
+## ⭐ 临时分片过滤规则（三个脚本已统一加固）
+- 外部生成器会先写 `.tmp_*.py` / `.tmp_final.md` / `.tmp_*.md` 分片再合并成正式文件，主文件常被**整体替换**（短暂消失）
+- 统一跳过规则：文件名以 `.` / `tmp` / `~` 开头、含 `.tmp`、或以 `.part1` 结尾
+- 落地位置：`sync_to_lexiang.py` 的 `local_names()`、`sync_to_library.py` 的 `is_doc_md()`、`update_sidebar.py` 的 `is_doc_md()`
+- **不加固的后果**：分片被当正式文档入库（12-18 轮次曾误导入 `.tmp_2026-12-21_part2`）
+
 ## 执行窗口落盘问题（关键方法论）
 - 本地文档在自动化执行窗口内**持续产出**，单次执行无法一次覆盖
 - **跑完 Step 3 必须核对文件 mtime**（`find docs -name "*.md" -newermt "<启动时间>"`），有新文件则复跑 Step 1/2/3，直到收敛
 - 补传前必须重新 stat 文件大小（文件可能被追加写入，不能沿用先前的字节数）
 - 历史多次验证：需连续复跑 2~3 轮才完全收敛
-- **全链路收敛判据**（2026-12-18 验证）：侧边栏文档链接数 == 本地 md 数 == 资料库节点数；乐享另用 `sync_to_lexiang.py --verify` 独立复跑确认缺口为 0
+- **收敛判据（2026-12-21 升级）**：**连续 150 秒 `docs/` 下无任何文件写入**才算生成器收工（`.workbuddy/tmp_lx/monitor_quiet.py`）——不能只看目标 md 大小稳定，生成器可能整体替换主文件
+- **全链路收敛判据**：侧边栏文档链接数 == 本地正式 md 数 == 资料库节点数；乐享另用 `sync_to_lexiang.py --verify` 独立复跑确认缺口为 0

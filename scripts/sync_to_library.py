@@ -251,6 +251,21 @@ def list_nodes(parent_id=None, space_id=SPACE_ID, limit=200):
 
 # ------------------------------------------------------------------ 标题处理
 
+def is_doc_md(fn):
+    """只认正式 Markdown 文档，跳过隐藏文件与 .tmp_*.md 等生成器分片。
+
+    外部生成器会先写 .tmp_xxx.md 分片再合并成正式文件，
+    直接扫 *.md 会把分片当正式文档入库，产生垃圾节点。
+    """
+    if not fn.lower().endswith(".md"):
+        return False
+    if fn.startswith(".") or fn.startswith("tmp") or fn.startswith("~"):
+        return False
+    if ".tmp" in fn or fn.endswith(".part1"):
+        return False
+    return True
+
+
 def doc_title(file_path, fallback):
     """取 Markdown 首个一级标题作为文档标题；没有则用文件名。"""
     try:
@@ -302,7 +317,7 @@ def build_plan():
             continue
         folders.append((lib_name, ldir))
         for fn in sorted(os.listdir(ldir)):
-            if not fn.lower().endswith(".md"):
+            if not is_doc_md(fn):
                 continue
             fp = os.path.join(ldir, fn)
             items.append((lib_name, fn[:-3], fp, doc_title(fp, fn[:-3])))
@@ -316,7 +331,7 @@ def build_plan():
                 continue
             folders.append(("软考/" + sub, sdir))
             for fn in sorted(os.listdir(sdir)):
-                if not fn.lower().endswith(".md"):
+                if not is_doc_md(fn):
                     continue
                 fp = os.path.join(sdir, fn)
                 items.append(("软考/" + sub, fn[:-3], fp, doc_title(fp, fn[:-3])))

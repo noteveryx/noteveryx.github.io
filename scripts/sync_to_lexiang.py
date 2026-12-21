@@ -198,9 +198,23 @@ def list_remote(parent_id):
 
 
 def local_names(path):
+    """列出目录下的正式文档名（跳过隐藏文件与 .tmp_*.md 等分片临时文件）。
+
+    外部生成器会先写 .tmp_xxx.md 分片再合并成正式文件，
+    直接扫 *.md 会把分片当正式文档入库，产生垃圾条目。
+    """
     if not os.path.isdir(path):
         return []
-    return sorted(fn[:-3] for fn in os.listdir(path) if fn.lower().endswith(".md"))
+    out = []
+    for fn in os.listdir(path):
+        if not fn.lower().endswith(".md"):
+            continue
+        if fn.startswith(".") or fn.startswith("tmp") or fn.startswith("~"):
+            continue
+        if ".tmp" in fn or fn.endswith(".part1"):
+            continue
+        out.append(fn[:-3])
+    return sorted(out)
 
 
 def upload_file(name, parent_entry_id, file_path):
