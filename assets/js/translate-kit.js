@@ -35,6 +35,7 @@
   var STORE_KEY = 'kb_translate_lang'; /* 本地记忆的语言 */
   var SERVICE = 'client.edge';         /* 首选翻译通道：浏览器直连，不过第三方服务器 */
   var SERVICE_BAK = 'translate.service'; /* 备用翻译通道：官方服务 */
+  var userPicked = false;                 /* 本次访问里用户是否主动切过语言 */
 
   /* ---------- 语言展示信息（id 与 translate.js 语言表一致） ----------
      这张本地表是必须的：上游 translate.js 的 language.json 里有一批名字是坏的
@@ -584,7 +585,9 @@
   /* ---------------- 状态同步 ---------------- */
   function updateState() {
     if (!btn) return;
-    var cur = currentLang() || storeGet(STORE_KEY) || LOCAL;
+    /* 未主动切换时优先显示已保存语言，避免刚进页面按钮先闪一下中文 */
+    var cur = userPicked ? (currentLang() || storeGet(STORE_KEY) || LOCAL)
+                         : (storeGet(STORE_KEY) || currentLang() || LOCAL);
     if (cur === 'german') cur = 'deutsch';
     var m = metaOf(cur);
     var curEl = btn.querySelector('.tk-t-cur');
@@ -704,6 +707,7 @@
     var t = T;
     if (!t) return;
     storeSet(STORE_KEY, id);
+    userPicked = true;
     pendingLang = id;
     usedFallback = false;
     if (id === LOCAL) {
@@ -823,13 +827,18 @@
         }
       } catch (e) { }
 
-      /* 还原上次选择的语言 */
+      /* 恢复上次语言：只有本次主动切换过，才让 translate.js 的当前语言覆盖本地记忆。
+         否则以 localStorage 为准，避免刷新时被 translate.js 的初始中文冲掉。 */
       var saved = storeGet(STORE_KEY);
       var cur = currentLang();
-      if (!cur && saved && saved !== LOCAL) {
-        setTimeout(function () { applyLang(saved); }, 120);
-      } else if (cur && cur !== saved) {
-        storeSet(STORE_KEY, cur);
+      if (userPicked) {
+        if (cur && cur !== saved) storeSet(STORE_KEY, cur);
+      } else if (saved && saved !== cur) {
+        if (saved === LOCAL) {
+          try { if (typeof t.reset === 'function') t.reset(); } catch (e) { }
+        } else {
+          setTimeout(function () { applyLang(saved); }, 120);
+        }
       }
       updateState();
       fireReady();

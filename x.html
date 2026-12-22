@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="独立页面">
-  <meta name="description" content="知识库快捷入口：常用站点导航、天气、时钟与 44 个独立工具页入口，全部纯前端运行。">
+  <meta name="description" content="知识库快捷入口：常用站点导航、天气、时钟与 45 个独立工具页入口，全部纯前端运行。">
   <link rel="icon" type="image/png" href="assets/image/favicon-round.png">
   <link rel="apple-touch-icon" href="assets/image/pwa-192x192.png">
   <!-- 静态工具槽：语言 / 全屏两个钮由各自的 kit 直接挂进槽里，
@@ -1646,13 +1646,19 @@
     
     <!-- ============ 板块一：常用工具 ============ -->
     <section class="sp-section" id="sec-common">
-      <h2 class="sp-head"><span class="sp-emoji" aria-hidden="true">🧰</span>常用工具 <span class="sp-count">12</span></h2>
+      <h2 class="sp-head"><span class="sp-emoji" aria-hidden="true">🧰</span>常用工具 <span class="sp-count">13</span></h2>
       <p class="sp-sub">日常随手就用的那几样，打开即用，不用绕弯子。</p>
       <div class="sp-grid">
         <a class="sp-card" href="html/search.html">
           <span class="sp-tag">检索</span>
           <span class="sp-name">全站搜索</span>
           <p class="sp-desc">检索全部近千篇文档，索引建在本地浏览器里，首页不受任何影响。</p>
+          <span class="sp-arrow">打开</span>
+        </a>
+        <a class="sp-card" href="html/guwen-shijian.html">
+          <span class="sp-tag">阅读</span>
+          <span class="sp-name">古文十篇</span>
+          <p class="sp-desc">十篇经典古文全文，逐字注音配白话译文；拼音与译文可随时收起，安静读完一页。</p>
           <span class="sp-arrow">打开</span>
         </a>
         <a class="sp-card" href="html/tool-translate.html">
@@ -2210,7 +2216,8 @@
 
       /* ---------------- 卡片图标徽章（按目标页注入 emoji，视觉上更快区分） ---------------- */
       var CARD_ICONS = {
-        'html/search.html': '🔍', 'html/tool-translate.html': '🌐', 'html/tool-quote-copy.html': '📋',
+        'html/search.html': '🔍', 'html/guwen-shijian.html': '📖',
+        'html/tool-translate.html': '🌐', 'html/tool-quote-copy.html': '📋',
         'html/tool-standby.html': '⏰', 'html/tool-quotes.html': '💬',
         'html/tool-eyedropper.html': '💧', 'html/tool-textbox.html': '🔤',
         'html/tool-image.html': '🖼️', 'html/tool-diff.html': '🔀',

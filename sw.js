@@ -24,7 +24,7 @@
 
 'use strict';
 
-var VERSION = 'kb-v3';
+var VERSION = 'kb-v5';
 var SHELL_CACHE = 'shell-' + VERSION;
 var DATA_CACHE = 'data-' + VERSION;
 var ASSET_CACHE = 'asset-' + VERSION;

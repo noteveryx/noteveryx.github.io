@@ -6,7 +6,7 @@
 
 ## 1. 项目性质
 
-`C:\Users\42692\WorkBuddy\Claw\knowledge-base` 是**纯静态**个人知识库，托管 GitHub Pages（`noteveryx/noteveryx.github.io`），无后端、无数据库、不依赖付费服务。主站由 markdown + docsify 自动渲染；另有 **44 个不经过 docsify 的独立页面**（工具 / 视觉 / 游戏 / 检索），统一从 `x.html` 进入，逐页说明见 7.7。
+`C:\Users\42692\WorkBuddy\Claw\knowledge-base` 是**纯静态**个人知识库，托管 GitHub Pages（`noteveryx/noteveryx.github.io`），无后端、无数据库、不依赖付费服务。主站由 markdown + docsify 自动渲染；另有 **45 个不经过 docsify 的独立页面**（工具 / 视觉 / 游戏 / 阅读 / 检索），统一从 `x.html` 进入，逐页说明见 7.7。
 
 ---
 
@@ -21,7 +21,7 @@
 | 工作流自动化 | **workbuddy**（`.workbuddy/`，每天 10:30 跑维护脚本 + 同步乐享 / WorkBuddy 资料库） | 由 Claw 项目托管；自动化任务禁止任何 git 操作（见 6.1） |
 | 搜索引擎 | 自定义 docsify 插件 `ebook-search.js`（电子资源）、`living-better-search.js`（高性价比）；全站检索独立成页 `html/search.html`（自建索引） | docsify 全局搜索已停用：语料约 20MB（现 1159 篇 md）→ 索引约 13MB，超 localStorage 10MB 配额，且每次开首页重抓 900+ 篇 |
 | 数据集 | `assets/json/books.json`（24,071 条电子书，7.45 MB）、`assets/json/living-better.json`（34 章元数据，~20 KB） | 静态查询，无需服务器；体积与压缩见 7.9 |
-| 独立页面 | 原生 HTML + CSS + JS，`html/` 下 44 个页面 + `x.html` 导航 | 不经过 docsify；共享能力在 `assets/css/*-kit.css` + `assets/js/*-kit.js`（见 7.7.5） |
+| 独立页面 | 原生 HTML + CSS + JS，`html/` 下 45 个页面 + `x.html` 导航 | 不经过 docsify；共享能力在 `assets/css/*-kit.css` + `assets/js/*-kit.js`（见 7.7.5） |
 | 页面翻译 | **translate.js**（由 `assets/js/translate-kit.js` 封装） | 三源串行回退加载；Edge 直连通道，无需 API Key（见 7.8.1） |
 | 移动端工具坞 | **dock-kit.js**（自研） | 窄屏把悬浮按钮收进可折叠坞，桌面端自动还原（见 7.8.2） |
 
@@ -60,8 +60,9 @@ knowledge-base/
 │   ├── sync_to_lexiang.py     # 知识库 → 乐享 全量/增量（支持 --verify）
 │   ├── sync_to_library.py     # docs/ → WorkBuddy 资料库（支持 --verify / --dry-run）
 │   └── verify_choices.py      # 选择题质量校验
-├── html/                      # 独立页面（44 个，不走 docsify）—— 见 7.7
+├── html/                      # 独立页面（45 个，不走 docsify）—— 见 7.7
 │   ├── search.html            # 全站文档检索（索引存 IndexedDB）
+│   ├── guwen-shijian.html     # 阅读页（古文十篇，全文注音 + 译文，自带宣纸主题）
 │   ├── tool-*.html   ×15      # 工具页（toolbox 骨架）
 │   ├── visual-*.html ×15      # 视觉页（全屏 canvas + 调色盘）
 │   ├── game-hub.html          # 游戏中心
@@ -145,14 +146,14 @@ knowledge-base/
 
 | section | 数量 | 内容 |
 | --- | --- | --- |
-| `sec-common` 常用工具 | 12 | 全站搜索、翻译工具、外部工具导航、文本工具箱、文本对比、二维码、快捷复制、句子收藏、素材库、番茄钟、待机展示、护航社 |
+| `sec-common` 常用工具 | 13 | 全站搜索、古文十篇、翻译工具、外部工具导航、文本工具箱、文本对比、二维码、快捷复制、句子收藏、素材库、番茄钟、待机展示、护航社 |
 | `sec-create` 创作 | 8 | 图片处理台、画板、手写板、取色器、渐变配色、曼陀罗、句子海报、像素头像 |
 | `sec-ambient` 氛围屏 | 6 | 极光、星空漫游、雨夜玻璃、实时天光、雪落、噪声壁纸 |
 | `sec-inter` 交互视觉 | 5 | 波浪点阵、分形缩放、粒子引力场、文字形变、粒子文字 |
 | `sec-games` 小游戏 | 13 | 游戏中心 + 12 个游戏 |
 | `sec-nav` 快捷导航 | 30 | 外部站点直达（8 个 `nav-group`） |
 
-共 **44 张 `.sp-card`**（12/8/6/5/13 + 30 个 `nav-link`，8 个 `nav-group`）；目录按 `.sp-section` 动态生成，改 section id 不用动代码。页面自带：主题切换（7 套，存 `tk_theme`，自绘面板 + 内联 7 套变量，**未引 `theme-kit.js`/`themes.css`**）、页面翻译（`kb_translate_lang`）、悬浮目录（6 板块 + 回顶，锚点 `#sec-common`…`#sec-nav`）、图标徽章、滚动入场、时间 + 两地天气。**不引 `nav-kit.js`**。手机端由 `dock-kit` 收进折叠坞（见 7.8.2）。
+共 **45 张 `.sp-card`**（13/8/6/5/13 + 30 个 `nav-link`，8 个 `nav-group`）；目录按 `.sp-section` 动态生成，改 section id 不用动代码。页面自带：主题切换（7 套，存 `tk_theme`，自绘面板 + 内联 7 套变量，**未引 `theme-kit.js`/`themes.css`**）、页面翻译（`kb_translate_lang`）、悬浮目录（6 板块 + 回顶，锚点 `#sec-common`…`#sec-nav`）、图标徽章、滚动入场、时间 + 两地天气。**不引 `nav-kit.js`**。手机端由 `dock-kit` 收进折叠坞（见 7.8.2）。
 
 ---
 
@@ -293,7 +294,7 @@ LOCKED_ENTRIES_AFTER_HIGHBILITY = []   # 历史机制，2026-11-23 起已并入 
 
 ### 7.7 独立页面（`html/` 与 `x.html`）
 
-`html/` 下 **44 个原生 HTML 页面**，不经过 docsify。改样式/加按钮先看 7.7.5。
+`html/` 下 **45 个原生 HTML 页面**，不经过 docsify。改样式/加按钮先看 7.7.5。
 
 #### 7.7.1 页面总览
 
@@ -303,9 +304,10 @@ LOCKED_ENTRIES_AFTER_HIGHBILITY = []   # 历史机制，2026-11-23 起已并入 
 | 视觉 | 15 | `visual-*.html` | 全屏 canvas + `palette-kit`（3 个例外见 7.7.3） | `x.html` → 创作 / 氛围屏 / 交互视觉 |
 | 游戏 | 12 + 中心 | `game-*.html` | `game-kit.css/js` | `x.html` → 小游戏 / `game-hub.html` |
 | 检索 | 1 | `search.html` | `toolbox.css`（只引 CSS，不引 `toolbox.js`） | `x.html` → 常用工具 |
+| 阅读 | 1 | `guwen-shijian.html` | 自带宣纸主题（不引 `themes.css`/`theme-kit`），返回键 + `nav/translate/dock/pwa-kit` | `x.html` → 常用工具 |
 | 导航 | 1 | `x.html` | 独立样式（顶栏 + 卡片网格） | 站点根路径 |
 
-`<head>` 引用顺序固定：`viewport` → `theme-color` → favicon → `themes.css`（游戏页改用 `game-theme.css`；`tool-standby.html` 自带变量不引）→ 套件 CSS → **主题 boot 内联脚本** → `defer` 引各套件 JS（含 `nav-kit.js`）。boot 必须在 CSS 之后、`theme-kit.js` 之前，否则首屏闪默认色。例外：`tool-standby.html` 唯一故意不引 `nav-kit.js`（7.7.8）；`tool-delta-escort.html` 无主题引用；`tool-web-nav.html` 不引 `fs-kit`/`toolbox`/`panel-kit`；`search.html` 不引 `fs-kit`/`pwa-kit`/`toolbox.js`。
+`<head>` 引用顺序固定：`viewport` → `theme-color` → favicon → `themes.css`（游戏页改用 `game-theme.css`；`tool-standby.html` 自带变量不引）→ 套件 CSS → **主题 boot 内联脚本** → `defer` 引各套件 JS（含 `nav-kit.js`）。boot 必须在 CSS 之后、`theme-kit.js` 之前，否则首屏闪默认色。例外：`tool-standby.html` 唯一故意不引 `nav-kit.js`（7.7.8）；`tool-delta-escort.html` 无主题引用、`guwen-shijian.html` 自带宣纸配色不引；`tool-web-nav.html` 不引 `fs-kit`/`toolbox`/`panel-kit`；`search.html` 不引 `fs-kit`/`pwa-kit`/`toolbox.js`。
 
 #### 7.7.2 工具页（15 个）
 
@@ -364,23 +366,23 @@ LOCKED_ENTRIES_AFTER_HIGHBILITY = []   # 历史机制，2026-11-23 起已并入 
 
 | 文件 | 作用 | 谁在用 | 约定 / API |
 | --- | --- | --- | --- |
-| `themes.css` | 7 套主题变量（青瓷绿/夜航蓝/琥珀橙/墨玉青/藕荷紫/石墨灰/胭脂红，浅深浅深浅深浅交替） | **16 个 html 页** `<link>` 引入；13 个游戏页改用 `game-theme.css`；`tool-standby.html` 自带变量不引、`tool-delta-escort.html` 无主题；`x.html` 自绘内联 7 套未引 | `data-theme`：`emerald/midnight/sunset/ink/violet/stone/crimson`（**id 是 localStorage 键，换色可以换 id 不行**）；增改主题同步五处：本文件、`theme-kit.js` 的 `THEMES`、**30 个 html 页防闪脚本 id 数组**、`x.html` 内联变量与色点、`tool-standby.html` 自带 7 套；**面板顺序三处一致**（本文件块顺序=`THEMES`=`x.html` 按钮顺序） |
+| `themes.css` | 7 套主题变量（青瓷绿/夜航蓝/琥珀橙/墨玉青/藕荷紫/石墨灰/胭脂红，浅深浅深浅深浅交替） | **16 个 html 页** `<link>` 引入；13 个游戏页改用 `game-theme.css`；`tool-standby.html` 自带变量不引、`tool-delta-escort.html`、`guwen-shijian.html` 无主题（后者自带宣纸配色）；`x.html` 自绘内联 7 套未引 | `data-theme`：`emerald/midnight/sunset/ink/violet/stone/crimson`（**id 是 localStorage 键，换色可以换 id 不行**）；增改主题同步五处：本文件、`theme-kit.js` 的 `THEMES`、**30 个 html 页防闪脚本 id 数组**、`x.html` 内联变量与色点、`tool-standby.html` 自带 7 套；**面板顺序三处一致**（本文件块顺序=`THEMES`=`x.html` 按钮顺序） |
 | `theme-kit.css/js` | 主题切换按钮 + 面板 | 30 个 html 页（12 工具 + 13 游戏 + 4 视觉 + `search.html`；`tool-delta-escort`、`tool-paint`、`tool-handwriting` 不用） | 自动挂页头；主题存 `localStorage['tk_theme']` |
 | `game-theme.css` | 游戏页深色主题变体 | 13 个 `game-*.html`（含 hub） | 跟随 `tk_theme` |
 | `toolbox.css/js` | 工具箱骨架 | `toolbox.css` 9 个（`search.html` + 8 工具页）；`toolbox.js` 8 工具页 | `ToolBox.mount(root, {title, sub, storageKey, tabs})`；`ToolBox.el/toast/copy` |
-| `tools-slot.css` | 统一悬浮按钮槽位 | **45 个文件（44 html + `x.html`）** | **必须 `<link>` 静态引入**，不要 `defer` 注入，否则首屏按钮跳动 |
+| `tools-slot.css` | 统一悬浮按钮槽位 | **46 个文件（45 html + `x.html`）** | **必须 `<link>` 静态引入**，不要 `defer` 注入，否则首屏按钮跳动 |
 | `game-kit.css/js` | 游戏页骨架 | 12 个游戏（hub 不用） | `GameKit.create(opts)` |
 | `palette-kit.css/js` | 调色盘悬浮球 + 面板 | `palette-kit.css` 30 个 html、`palette-kit.js` 31 个（多出 `tool-eyedropper.html`，只引 JS 不引 CSS） | 触发球挂页面 `.pk`；颜色跟随主题 |
-| `fs-kit.js` | 全屏按钮 | **34 个 html + `x.html`**；缺 `search.html`、`tool-diff`、`tool-eyedropper`、`tool-image`、`tool-materials`、`tool-pomodoro`、`tool-qrcode`、`tool-textbox`、`tool-translate`、`tool-web-nav`（工具页由 `ToolBox` 自带） | 自动避让右下角固定 UI；已有 `#btnFull` 不重复挂 |
-| `nav-kit.js` | 返回按钮显隐 | **43 个 html 页**（唯一不引 `tool-standby.html`；`x.html` 未引） | 仅站内跳转显示返回，见 7.7.8 |
+| `fs-kit.js` | 全屏按钮 | **34 个 html + `x.html`**；缺 `search.html`、`guwen-shijian.html`、`tool-diff`、`tool-eyedropper`、`tool-image`、`tool-materials`、`tool-pomodoro`、`tool-qrcode`、`tool-textbox`、`tool-translate`、`tool-web-nav`（工具页由 `ToolBox` 自带） | 自动避让右下角固定 UI；已有 `#btnFull` 不重复挂 |
+| `nav-kit.js` | 返回按钮显隐 | **44 个 html 页**（唯一不引 `tool-standby.html`；`x.html` 未引） | 仅站内跳转显示返回，见 7.7.8 |
 | `save-kit.js` | 保存/导出 | 6 页（句子收藏 + `visual-aurora/rain/sky/snow/starfield`） | canvas→图片/文本导出 |
 | `text-kit.css/js` + `quotes-data.js` | 句子条组件 | 3 页（粒子文字/海报/文字形变） | `TextKit.mountBar(host, {layout, limit, value, onChange})`；`collapsible:true` 时默认收起（`folded:false` 可改初始展开） |
 | `panel-kit.js` | 面板互斥广播接收 | 7 页（`visual-particle-text`、`tool-paint`、`tool-handwriting`、`game-wordchain`、`tool-standby`、`tool-translate`、`tool-delta-escort`） | 页面自绘浮层接入 `kb:panel-open` |
 | `qrcode.js` | 二维码 | 二维码页 | 本地实现 |
 | `hls.min.js` | m3u8 播放 | 素材库 | hls.js 1.5.13，本地约 413 KB；Safari 原生可播时优先原生 |
-| `translate-kit.js` | 页面翻译 | **44 html + `x.html`** | 见 7.8.1 |
-| `dock-kit.js` | 手机端工具坞 | **44 html + `x.html`** | 见 7.8.2 |
-| `pwa-kit.js` | 注册 SW + 新版本提示 | **45 页**（44 个 html 中除 `search.html` 外的 43 个 + `x.html` + `index.html`） | 见 7.10 |
+| `translate-kit.js` | 页面翻译 | **45 html + `x.html`** | 见 7.8.1 |
+| `dock-kit.js` | 手机端工具坞 | **45 html + `x.html`** | 见 7.8.2 |
+| `pwa-kit.js` | 注册 SW + 新版本提示 | **46 页**（45 个 html 中除 `search.html` 外的 44 个 + `x.html` + `index.html`） | 见 7.10 |
 
 **强调色上的文字色**：用 `var(--on-accent, #fff)`（屏保页 `var(--on-brand, #fff)`），不要写死 `#fff`。浅色四套强调色够深；深色三套（夜航蓝/墨玉青/石墨灰）强调色亮，需要 `--on-accent` 发深色字。
 
@@ -392,7 +394,7 @@ LOCKED_ENTRIES_AFTER_HIGHBILITY = []   # 历史机制，2026-11-23 起已并入 
 2. **`<head>` 顺序**：`themes.css` → 套件 CSS → 主题 boot 内联脚本 → `theme-kit.js` / 套件 JS / **`nav-kit.js`** / `translate-kit.js` / `dock-kit.js`（全部 `defer`）。
 3. **工具页骨架**：`<body class="tb-page">` + `<div id="tbRoot"></div>` + `ToolBox.mount(...)`，改 `<meta name="theme-color">`。
 4. **注册导航**：`x.html` 加 `.sp-card` 并在 `CARD_ICONS` 加 emoji；游戏另加进 `game-hub.html`。
-5. **同步文案数量**：`x.html` 搜索卡“检索全部近千篇文档，索引建在本地浏览器里，首页不受任何影响。”、`meta description`“44 个独立工具页入口”、游戏卡“12 款小游戏一个页面逛完，按类型筛选，最高分纪录一目了然。”；本文档篇数口径也要跟着改。
+5. **同步文案数量**：`x.html` 搜索卡“检索全部近千篇文档，索引建在本地浏览器里，首页不受任何影响。”、`meta description`“45 个独立工具页入口”、游戏卡“12 款小游戏一个页面逛完，按类型筛选，最高分纪录一目了然。”；本文档篇数口径也要跟着改。
 6. **新增悬浮按钮**：放进 `.ui.tools` / `.ui.side` / `.ui.palette` / `.ui.panel` 或调 `DockKit.add(node)`；**底部工具条用 `.ui.bar`**（不进坞，贴底通栏+横向滚动）。
 
 #### 7.7.7 `x.html` 滚动入场动效
@@ -401,11 +403,11 @@ LOCKED_ENTRIES_AFTER_HIGHBILITY = []   # 历史机制，2026-11-23 起已并入 
 2. IntersectionObserver 的 `entries` 顺序不作数，按 `__rank`（文档序）排后播放。
 3. `<head>` 的 `data-reveal` 预隐藏，后加 `.reveal`（过渡）→ `.in`（播放）→ `.done`（定住）；无 JS / 减少动效 / 报错时移除 `data-reveal` 降级可见。
 4. **必须保留 `sweep()`**：`scroll`/`resize` 时补上元素底边已在视口上方（`bottom <= 0`）的项，防止跳过元素永远透明。
-5. 验证：Playwright 记录每个目标元素 opacity 首次 ≥0.9 的时间戳单调递增；跳到页底全部可见（`hidden` 0）。目标 = `.top-widgets > *` + 44 张 `.sp-card` + 8 个 `.nav-group`。
+5. 验证：Playwright 记录每个目标元素 opacity 首次 ≥0.9 的时间戳单调递增；跳到页底全部可见（`hidden` 0）。目标 = `.top-widgets > *` + 45 张 `.sp-card` + 8 个 `.nav-group`。
 
 #### 7.7.8 返回按钮与卡片打开方式
 
-**返回按钮（44 页全覆盖）**：
+**返回按钮（45 页全覆盖）**：
 
 | 来源 | 类名 | 说明 |
 | --- | --- | --- |
@@ -413,17 +415,17 @@ LOCKED_ENTRIES_AFTER_HIGHBILITY = []   # 历史机制，2026-11-23 起已并入 
 | `game-kit.js` | `.gk-back` | 自动生成；从 `game-hub.html` 回游戏中心，否则回首页（靠 referrer） |
 | `search.html` | `.tb-back` | 自带 |
 | 视觉页 / 手写 / 画板 | `.ui.back` / `.back` | 自带（`visual-gradient/pixel-avatar/poster` 是 `class="back"`） |
-| 句子收藏 / 快捷复制 / 待机展示 / 护航社 / 外部工具导航 | `.back-btn` | 无页头骨架，手写（待机页固定左上角） |
+| 句子收藏 / 快捷复制 / 待机展示 / 护航社 / 外部工具导航 / 古文十篇 | `.back-btn` | 无页头骨架，手写（待机页固定左上角） |
 
 新增页必须自带返回入口；巡检要判：存在 → 可见（尺寸/opacity 非 0）→ 指向 `x.html` 或 `game-hub.html`。
 
-**显示规则**（`nav-kit.js`，44 个 html 页都要引；唯一例外 `tool-standby.html` 故意不引——屏保页常被直接打开，且 nav-kit 加 `no-back` 会让 dock-kit `makeBack()` 直接 return，坞内没返回键；`x.html` 不适用）：站内来源（含刷新、从游戏中心进游戏）显示；直接打开/收藏夹/复制链接/站外来源不显示。判定：referrer 同源且非本页 → 给 `<html>` 加 `.no-back`，CSS 隐藏 `a.tb-back / a.gk-back / a.ui.back / a.back / a.back-btn`（用 CSS 是因为返回键部分运行时插入）。
+**显示规则**（`nav-kit.js`，44 个 html 页都要引（`guwen-shijian.html` 已引）；唯一例外 `tool-standby.html` 故意不引——屏保页常被直接打开，且 nav-kit 加 `no-back` 会让 dock-kit `makeBack()` 直接 return，坞内没返回键；`x.html` 不适用）：站内来源（含刷新、从游戏中心进游戏）显示；直接打开/收藏夹/复制链接/站外来源不显示。判定：referrer 同源且非本页 → 给 `<html>` 加 `.no-back`，CSS 隐藏 `a.tb-back / a.gk-back / a.ui.back / a.back / a.back-btn`（用 CSS 是因为返回键部分运行时插入）。
 
-**卡片打开方式**：`x.html` 44 张站内 `.sp-card` **当前标签页打开**（不写 `target="_blank"`）；30 个 `.nav-link` 外链保持新标签页。⚠️ 去掉 `target="_blank"` 时必须同时去掉 `rel="noopener noreferrer"`，否则 referrer 被清空，游戏返回判断失效。
+**卡片打开方式**：`x.html` 45 张站内 `.sp-card` **当前标签页打开**（不写 `target="_blank"`）；30 个 `.nav-link` 外链保持新标签页。⚠️ 去掉 `target="_blank"` 时必须同时去掉 `rel="noopener noreferrer"`，否则 referrer 被清空，游戏返回判断失效。
 
 #### 7.7.9 主题跟随与画布尺寸
 
-- **主题键统一 `tk_theme`**：`x.html` 与 44 个独立页共用；旧键 `kb-theme` 读取时迁移并清除；`x.html` 首次无记录按系统深浅选 `emerald`/`midnight` 并立刻落盘。
+- **主题键统一 `tk_theme`**：`x.html` 与 30 个有主题机制的独立页共用；阅读页 `guwen-shijian.html` 自带宣纸配色、不参与主题切换；旧键 `kb-theme` 读取时迁移并清除；`x.html` 首次无记录按系统深浅选 `emerald`/`midnight` 并立刻落盘。
 - **有主题机制 30 个 html 页**：12 工具（除 paint/handwriting/delta-escort）+ 13 游戏（含 hub，另引 `game-theme.css`）+ 4 视觉（`gradient/pixel-avatar/poster/wave-grid`）+ `search.html`；其余 11 个全屏视觉页与画板/手写板固定配色；`tool-delta-escort` 5 套独立风格。
 - `theme-kit.js` 监听 `storage` 事件实现跨标签页同步。
 - **面板互斥**：`kb:panel-open` 广播（`detail.id` = `theme/translate/palette/x-theme`），其它面板收到即收起；已接入 `theme-kit`/`translate-kit`/`palette-kit`/`x.html` 自绘主题。**新增浮层必须接入**。选中项后主动收起（`toggle(false)` / `closePanel()`），因为点击面板内部不触发「点外部收起」。
@@ -454,7 +456,7 @@ PanelKit.announce('ptext-type');            // 我打开时通知别人
 
 ### 7.8 页面翻译与手机端工具坞
 
-`translate-kit.js` / `dock-kit.js` 全站注入：**44 个 `html/` 页 + `x.html`**，`</head>` 前 `defer` 引用。
+`translate-kit.js` / `dock-kit.js` 全站注入：**45 个 `html/` 页 + `x.html`**，`</head>` 前 `defer` 引用。
 
 #### 7.8.1 页面翻译 `translate-kit.js`
 
@@ -527,7 +529,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,[tabindex]:focus-visibl
 }
 ```
 
-- **`<meta name="description">`**：44 个 `html/` 独立页都有，新页照抄一句。
+- **`<meta name="description">`**：45 个 `html/` 独立页都有，新页照抄一句。
 - **本地日期**：别用 `toISOString().slice(0,10)`（UTC，中国时区 0:00–8:00 得前一天）；用：
 
 ```js
@@ -549,7 +551,7 @@ new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(
 | --- | --- |
 | `manifest.json` | **全站唯一一份** PWA 清单（站点根）—— 见 7.10.4 |
 | `sw.js` | Service Worker：离线 + 资源缓存策略 |
-| `assets/js/pwa-kit.js` | 注册 SW + 新版本提示条（**45 页**：44 个 html 中除 `search.html` 外的 43 个 + `x.html` + `index.html`） |
+| `assets/js/pwa-kit.js` | 注册 SW + 新版本提示条（**46 页**：45 个 html 中除 `search.html` 外的 44 个 + `x.html` + `index.html`） |
 | `assets/image/pwa-192x192.png` / `pwa-512x512.png` | 安装图标 |
 | `scripts/make_pwa_icons.py` | 从 `assets/image/logo.png` 生成上面两个尺寸 |
 | `scripts/gen_manifests.py` | 同步各页 manifest 引用 + 校验单份 manifest（`--check`） |
@@ -571,7 +573,7 @@ python scripts\make_pwa_icons.py
 | css/js/图片/字体 | 缓存优先 + 后台更新 | 极少变动，秒开 |
 | 导航请求（HTML） | 网络优先 + 缓存回退 | 离线回退缓存，无则 503 |
 
-- `sw.js` 顶部 `VERSION` 改动后下次打开自动清旧缓存；当前 **`kb-v3`**。
+- `sw.js` 顶部 `VERSION` 改动后下次打开自动清旧缓存；当前 **`kb-v5`**。
 - 预缓存用逐个 `cache.add` 而非 `cache.addAll`（全成功或全失败，任一 404 整个安装失败）。
 - 现状备注：`SHELL` 中 `zoom-image.min.js` 有重复项；`hls.min.js` 不在 `SHELL`，走运行时缓存。
 
@@ -607,7 +609,7 @@ python scripts\gen_manifests.py --check   # 只校验
 - manifest 绝不能有 `start_url`（破坏当前页启动，`--check` 会拦）；必须有 `id`（否则多应用）。
 - 安装横幅需显式 `start_url`（见 7.10.4）。
 - SW 更新不偷偷来：提示条让用户点「立即更新」，不要直接 `skipWaiting`+reload。
-- 改 manifest 内容要把 `sw.js` 的 `VERSION` 加一（缓存优先，否则旧 manifest 被复用）；当前 `kb-v3`。
+- 改 manifest 内容要把 `sw.js` 的 `VERSION` 加一（缓存优先，否则旧 manifest 被复用）；当前 `kb-v5`。
 - 批量改 head 的脚本必须幂等：先整行删掉所有 PWA 标签，再按模板整体插入（早期正则只匹配标签开头把 `<meta>` 劈坏）。
 
 ---
@@ -667,7 +669,7 @@ python -m http.server 8765
 **独立页面**
 - `http://localhost:8765/x.html` ← 导航（推荐入口）
 - `http://localhost:8765/html/tool-translate.html` / `tool-web-nav.html`
-- `http://localhost:8765/html/game-hub.html` / `visual-rain.html` / `search.html`
+- `http://localhost:8765/html/game-hub.html` / `visual-rain.html` / `guwen-shijian.html` / `search.html`
 
 > 必须走 HTTP：`translate-kit` 远程组件、`search.html` IndexedDB、`books.json` fetch 在 `file://` 下都会被拦。
 
@@ -679,7 +681,7 @@ python -m http.server 8765
 - **写**：`docs/<栏目>/` 放 markdown，文件名按栏目规范
 - **更**：等 10:30 自动跑，或手动 `python update_sidebar.py`
 - **稳**：首页 / 电子资源 / 高性价比 已锁定，不会乱动
-- **独立页**：`html/` 下 44 个原生页面（15 工具 + 15 视觉 + 13 游戏含 `game-hub.html` + `search.html`）+ `x.html` 导航，共享十余个 `*-kit` 套件（7.7.5）；改样式看 7.7，加页面按 7.7.6
+- **独立页**：`html/` 下 45 个原生页面（15 工具 + 15 视觉 + 13 游戏含 `game-hub.html` + 1 阅读 + `search.html`）+ `x.html` 导航，共享十余个 `*-kit` 套件（7.7.5）；改样式看 7.7，加页面按 7.7.6
 - **双端**：翻译（`translate-kit`）与手机工具坞（`dock-kit`）全站注入，PC/手机共用页面，靠媒体查询与运行时脚本适配
 
 « 其他文件：README.md（docsify 首页）· _sidebar.md（侧栏）· update_sidebar.py（维护脚本）· sync_video_scripts.py（视频文案目录同步）· scripts/（9 个维护与校验脚本）· x.html（独立页面导航）· .workbuddy/memory/MEMORY.md（自动化约定） »
