@@ -92,6 +92,16 @@ space_id `1a973c76f7c84028b822fa4b6c077d11`（Not_Every）｜root_entry_id `6423
   - library skill `document.py create --node-id <已有节点ID>` → 整体替换，返回 `overwrite_status: overwritten`，节点 ID 不变
   - **踩坑**：`lib.run_cmd()` 内部已带 `sys.executable`，**不要重复加解释器**（否则 SyntaxError: Non-UTF-8 code）
 - 判定远端内容变旧：远端尺寸明显小于本地且本地仍在增长（`file_download_file` 报 50021011 不可用，改用 `entry_describe_entry` 的 `created_at`/`edited_at` + 覆盖后的 `overwrite_status` 佐证）
+- **（2026-12-22 突破）远端字节级校验正确链路**，彻底解决「无法判断内容是否变旧」：
+  1. `entry_describe_entry(entry_id, space_id)` → 取 **`target_id`**（kb_file id）
+  2. `file_download_file(file_id=target_id, space_id=...)` → 返回**预签名 URL**（**不是正文**）
+  3. Python `urllib` 直接 **HTTP GET 该 URL** 下载正文 → 与本地文件比 **sha256**
+  - 可复用脚本：`.workbuddy/tmp_lx/hash_verify2_20261222.py`
+  - **坑**：`file_download_file` 的 `file_id` 传 entry_id 会报 `code 71 不存在ID为...的kb_file资源`，必须传 `target_id`
+  - **坑**：`entry_describe_entry` 的 `created_at`/`edited_at` 是 **Unix 时间戳字符串**（如 `"1797906684"`），不是 ISO 格式；`size` 在 file 类型条目上**恒为 None** → 不能靠 size 判断新旧
+  - `block_fetch_page` 对 file 类型条目报 `entry is not a page entry`；`entry_fetch_page` 工具不存在
+  - **坑**：`entry_list_children` 三向合并后**同一 entry 会被列出 3 次**（不是重复条目）→ 比对脚本须按 entry_id 去重
+
 
 ## ⭐ 临时分片过滤规则（三个脚本已统一加固）
 - 外部生成器会先写 `.tmp_*.py` / `.tmp_final.md` / `.tmp_*.md` 分片再合并成正式文件，主文件常被**整体替换**（短暂消失）
