@@ -25,6 +25,9 @@
        主题变量：所有颜色都走 CSS 变量，切换主题只改 data-theme
        ========================================================== */
     :root {
+      /* 浅色主题：让浏览器原生控件（搜索框清除钮、滚动条、下拉）也走浅色 */
+      color-scheme: light;
+
       --brand: #1e7a4c;
       --brand-2: #3fa06a;
       --brand-soft: rgba(30, 122, 76, .12);
@@ -49,12 +52,15 @@
 
       /* 内容区最大宽度。顶栏 / 主体 / 页脚三处共用一个值，
          宽屏上才不会出现「顶栏窄、下面宽」的两条边。
-         卡片网格是 auto-fill，容器一放宽列数自动增加。 */
-      --shell: 1920px;
+         卡片网格是 auto-fill，容器一放宽列数自动增加。
+         上限 1600：再宽（2K / 带鱼屏）只是两侧留白变多，
+         卡片和引用语的行宽保持在好读的范围内，不会一路铺满到屏幕边。 */
+      --shell: 1600px;
     }
 
     /* ---------- 夜航蓝（深色） ---------- */
     html[data-theme="midnight"] {
+      color-scheme: dark;
       --brand: #7aa2f7;
       --brand-2: #7dcfff;
       --brand-soft: rgba(122, 162, 247, .16);
@@ -105,6 +111,7 @@
 
     /* ---------- 墨玉青（深色） ---------- */
     html[data-theme="ink"] {
+      color-scheme: dark;
       --brand: #2aa79b;
       --brand-2: #5c8fa6;
       --brand-soft: rgba(42, 167, 155, .15);
@@ -155,6 +162,7 @@
 
     /* ---------- 石墨灰（深色，无彩色） ---------- */
     html[data-theme="stone"] {
+      color-scheme: dark;
       --brand: #d4d4d8;
       --brand-2: #8b8b93;
       --brand-soft: rgba(212, 212, 216, .14);
@@ -210,6 +218,8 @@
     /* overflow-x 用 clip 而不是 hidden：hidden 会让 html 变成滚动容器，
        顶栏的 position:sticky 直接失效（滚动后顶栏就跟着页面走了）。clip 只裁剪不建滚动容器。 */
     html, body { margin: 0; padding: 0; width: 100%; max-width: 100%; overflow-x: clip; }
+    /* 横屏 / 大屏手机：阻止 iOS 自动放大字号（text-size-adjust 默认会乱调） */
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
                    "Microsoft YaHei", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -279,7 +289,8 @@
     .topbar-inner {
       max-width: var(--shell);
       margin: 0 auto;
-      padding: 14px 24px;
+      /* 顶部 + 左右安全区：iOS 全屏（standalone）/ 刘海屏下内容不钻进状态栏与圆角 */
+      padding: calc(14px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) 14px calc(24px + env(safe-area-inset-left));
       display: flex;
       align-items: center;
       gap: 16px;
@@ -340,8 +351,10 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      height: 40px;
-      padding: 0 14px;
+      /* 44px：和槽里的语言 / 全屏圆钮同高，三者落在一条水平线上；
+         同时满足触屏 44px 的最小点击区 */
+      height: 44px;
+      padding: 0 16px;
       border-radius: 999px;
       border: 1px solid var(--line);
       background: var(--card);
@@ -355,6 +368,10 @@
     }
     .theme-btn:hover { border-color: var(--brand); color: var(--brand); }
     .theme-btn:active { transform: scale(.96); }
+    /* 触屏没有 hover：按下就给出主题色反馈 */
+    @media (hover: none) {
+      .theme-btn:active { border-color: var(--brand); color: var(--brand); }
+    }
     .theme-btn[aria-expanded="true"] { border-color: var(--brand); color: var(--brand); }
     .theme-swatch {
       width: 16px; height: 16px;
@@ -379,6 +396,7 @@
       top: calc(100% + 10px);
       right: 0;
       width: 208px;
+      max-width: calc(100vw - 24px);
       padding: 8px;
       border-radius: 16px;
       background: var(--card);
@@ -418,6 +436,10 @@
       cursor: pointer;
       transition: background-color .16s, color .16s;
     }
+    /* 触屏没有 hover，选中态以外按下也给反馈 */
+    @media (hover: none) {
+      .theme-item:active { background: var(--brand-soft); color: var(--text); }
+    }
     .theme-item:hover { background: var(--brand-soft); color: var(--text); }
     .theme-item[aria-checked="true"] { color: var(--brand); background: var(--brand-soft); }
     .theme-item-dot {
@@ -438,7 +460,7 @@
       z-index: 1;
       max-width: var(--shell);
       margin: 0 auto;
-      padding: 40px 24px 56px;
+      padding: 40px calc(24px + env(safe-area-inset-right)) 56px calc(24px + env(safe-area-inset-left));
     }
 
     /* 分组板块 */
@@ -478,7 +500,9 @@
     }
     .sp-sub { color: var(--muted); font-size: .86rem; margin: 8px 0 18px; }
 
-    /* 卡片网格 */
+    /* 卡片网格：
+       PC 端 244px 起跳（1440 下 5 列、1280 下 4 列）；
+       窄屏断点里再降到 150px，让 360px 宽的手机也能排两列而不是掉成单列。 */
     .sp-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(244px, 1fr));
@@ -515,7 +539,18 @@
       box-shadow: var(--shadow-lg), 0 10px 30px -14px var(--brand-ring);
     }
     .sp-card:hover::before { opacity: 1; }
-    .sp-card:active { transform: translateY(-1px); }
+    /* 触屏端没有 hover：按下时轻微下沉 + 亮出品牌描边，作为可点击的反馈 */
+    @media (hover: none) {
+      .sp-card:active {
+        transform: scale(.985);
+        border-color: var(--brand);
+        background: var(--card-2);
+        box-shadow: var(--shadow);
+      }
+      .sp-card:active::before { opacity: 1; }
+      .sp-card:active .sp-ico { transform: scale(1.05); }
+      .sp-card:active .sp-name { color: var(--brand); }
+    }
     /* 悬停时顶部浮现一条品牌色渐变描边，强化“可点”的反馈 */
     .sp-card::after {
       content: "";
@@ -601,9 +636,12 @@
        后面全是空列 —— 宽屏上看着就是「两侧太空」。 */
     .nav-groups {
       display: grid;
-      /* auto-fit：末行没排满时把空列收掉，不在右边留一大片空白。
-         组内 .nav-grid 也是 auto-fit，链接平分这一行。 */
-      grid-template-columns: repeat(auto-fit, minmax(258px, 1fr));
+      /* 4 列定宽：1440 宽下 8 个分组排成 4×2 的方阵；
+         以前 auto-fit 在 1440 上排成 5 列，剩 3 个掉到第二行、右边空两格。
+         ≤1180 改 3 列：4 列时每组只有 269px，「其他网站」切 3 列会挤到
+         每列 61px、4 个汉字被截成「天涯…」；3 列后每组 316px+，链接完整。
+         更窄由下方媒体查询接管：≤900 两列、≤720 通栏单列。 */
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       /* 所有行等高。各组链接行数不一样（2 个的、4 个的、6 个的），
          不拉齐的话卡片高高低低，底下留一排参差不齐的缺口。
          grid-auto-rows: 1fr 让每一行都取「最高的那行」的高度，
@@ -613,9 +651,7 @@
       align-items: stretch;
     }
     .nav-group {
-      /* 搜索过滤后可能只剩一两组，auto-fit 会把它们拉成一整行 ——
-         加个上限，超出就左对齐，不让单个分组撑成一条横幅。 */
-      max-width: 640px;
+      min-width: 0;   /* 防止子元素（长链接）把列撑破 */
       background: var(--card);
       border: 1px solid var(--line);
       border-radius: 14px;
@@ -643,10 +679,10 @@
     }
     .nav-grid {
       display: grid;
-      /* auto-fit 而不是 auto-fill：auto-fill 会把空列也占住，
-         组里只有两三个链接时，右侧留下一片空网格；
-         auto-fit 把空列收掉，链接平分这一行的宽度。 */
-      grid-template-columns: repeat(auto-fit, minmax(102px, 1fr));
+      /* 链接列数固定 2 列：2 个链接的组排成一行、4 个链接的组排成 2×2，
+         形状永远完整。不再用 auto-fit —— 它在 300px 出头的组宽下只排得下 2 列，
+         4 个链接刚好两行；换成 3 列时 4 个链接又会变成「3+1」的残缺形状。 */
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
       /* 最多显示两行，超出的在组内滚动。
          具体高度由 JS 量出实际行高后写到 max-height 上（见 syncNavRowHeight）——
@@ -655,6 +691,15 @@
       overscroll-behavior: contain;   /* 滚到底别把整页带着一起滚 */
       scrollbar-width: thin;         /* Firefox */
     }
+    /* 链接数 ≥5 的组（目前是「其他网站」6 个）：组够宽时切 3 列，3+3 两行正好放全。
+       以前 2 列放不下第 5、6 个，被裁在组内滚动条后面，页面上根本看不出来。
+       ⚠️ 用 JS 判定（见 syncNavRowHeight）+ 类名，不用容器查询：
+          CQ 只能给「后代」改样式，改不了容器自身；而 .nav-grid 若作容器就改不到自己。
+       判定条件：组内 ≥5 个链接 且 网格可用宽 ≥195px（3 列每列 ≈65px，4 个汉字放得下）。
+       1024 下 4 列布局每组仅 233px，进不了 3 列 → 保持 2 列 + 组内滚动，链接不丢。 */
+    .nav-grid.nav-col3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    /* 3 列时每列只有 60px 出头：压缩左右内边距，4 个汉字才不会截成省略号 */
+    .nav-grid.nav-col3 .nav-link { padding-left: 4px; padding-right: 4px; }
     /* 组内滚动条：默认那个太粗，浅色主题下很扎眼 */
     .nav-grid::-webkit-scrollbar { width: 6px; }
     .nav-grid::-webkit-scrollbar-track { background: transparent; }
@@ -719,6 +764,21 @@
       box-shadow: 0 0 0 3px var(--brand-soft);
     }
     .nav-search input::placeholder { color: var(--muted); }
+    /* 搜索框用的 type="search"：iOS / Safari 会自带一层清除钮和一个内阴影，
+       我们已经有自绘的 × 清空钮，这里把原生那套藏掉，否则会出现两个叉。
+       -webkit-appearance: none 同时去掉 iOS 的圆角与内阴影。 */
+    .nav-search input[type="search"] {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .nav-search input[type="search"]::-webkit-search-decoration,
+    .nav-search input[type="search"]::-webkit-search-cancel-button,
+    .nav-search input[type="search"]::-webkit-search-results-button,
+    .nav-search input[type="search"]::-webkit-search-results-decoration {
+      -webkit-appearance: none;
+      appearance: none;
+      display: none;
+    }
     .nav-search .ico {
       position: absolute;
       left: 13px; top: 50%;
@@ -745,6 +805,10 @@
       z-index: 2;
     }
     .nav-search .clear:hover { color: var(--text); background: var(--brand-soft); }
+    /* 触屏端点击区放大到 44px 见方，避免手指点不中（视觉仍是那个 × ） */
+    @media (hover: none) {
+      .nav-search .clear { padding: 12px 14px; right: 2px; font-size: 1.2rem; }
+    }
     .nav-search.has .clear { display: block; }
     /* 提示行: 与输入框拉开距离并压在输入框之上，
        否则在深色主题下这行灰字会紧贴输入框下边框，看着像被「切掉半行」 */
@@ -777,7 +841,7 @@
     .tool-empty.on { display: block; }
 
     /* ==========================================================
-      顶部信息区：日期时钟 + 双城天气 + 每日一句
+       顶部信息区：日期时钟 + 双城天气 + 每日一句
        ========================================================== */
     .top-widgets { display: grid; gap: 14px; margin: 8px 0 0; }
     .info-bar {
@@ -978,7 +1042,9 @@
     }
 
     /* 中等宽度：中间放不下了，引用语挪到下面独占一行，
-       时钟和天气仍然左右分开（跟原来一样）。 */
+       时钟和天气仍然左右分开（跟原来一样）。
+       右侧的天气卡允许被压缩（min-width:0 + flex 可收缩），
+       576~640 这一段「时钟 236 + 两张 132 卡」才不会顶出右边界。 */
     @media (max-width: 900px) {
       .info-bar {
         grid-template-columns: auto minmax(0, 1fr);
@@ -992,9 +1058,15 @@
         padding: 14px 0 0;
       }
       .info-bar > .quote-card::before { top: -16px; left: 8px; }
+      .weather-cards { min-width: 0; justify-content: flex-end; }
+      .weather-card { min-width: 0; flex: 1 1 132px; }
     }
 
-    @media (max-width: 560px) {
+    /* 单列信息栏的断点定在 680 而不是 560：
+       561~680 之间「时钟 236 + 两张 132 卡」仍放得下两栏，
+       但温度文本已经贴边挤成「18°C」被裁；到 680 以下改为
+       时钟 → 天气（两列等宽）→ 引用语 竖排，任何宽度都不挤。 */
+    @media (max-width: 680px) {
       .top-widgets { gap: 12px; }
       .info-bar {
         grid-template-columns: minmax(0, 1fr);
@@ -1006,8 +1078,25 @@
       .dt-time { font-size: 1.7rem; }
       .datetime-box { gap: 12px; }
       .analog-clock { width: 58px; height: 58px; }
-      .weather-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-      .weather-card { min-width: 0; }
+      .weather-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; justify-content: normal; }
+      .weather-card { min-width: 0; flex: none; }
+    }
+
+    /* ---------- 手机高度优化（≤680px） ----------
+       首屏 844px 里原先信息栏独占 391px：时钟+天气两行 + 引用语，工具栏还没露脸。
+       把天气卡收紧（风力/湿度并成一行），信息栏降到约 340px，
+       首屏能露出搜索框和第一排工具卡，打开即用。 */
+    @media (max-width: 680px) {
+      .info-bar { padding: 14px 14px; gap: 14px; }
+      .weather-cards { gap: 8px; }
+      .weather-card { padding: 10px 11px; border-radius: 11px; }
+      .weather-city { padding-bottom: 6px; margin-bottom: 6px; font-size: .78rem; }
+      .weather-temp { font-size: 1.45rem; gap: 5px; }
+      .w-ico { font-size: 1.15rem; }
+      .weather-desc { font-size: .74rem; margin: 2px 0 6px; }
+      .weather-meta { flex-direction: row; flex-wrap: wrap; gap: 2px 10px; font-size: .7rem; }
+      .quote-text { font-size: .86rem; line-height: 1.6; }
+      .quote-title { margin-bottom: 8px; }
     }
 
     /* ==========================================================
@@ -1018,7 +1107,7 @@
       z-index: 1;
       max-width: var(--shell);
       margin: 8px auto 0;
-      padding: 26px 24px 48px;
+      padding: 26px calc(24px + env(safe-area-inset-right)) 48px calc(24px + env(safe-area-inset-left));
       border-top: 1px solid var(--line);
       text-align: center;
       transition: border-color .28s ease;
@@ -1420,27 +1509,73 @@
     /* ==========================================================
        响应式
        ========================================================== */
+
+    /* ---------- 平板横屏 / 小笔记本（≤1024px）：卡片列宽收一点 ---------- */
+    @media (max-width: 1024px) {
+      /* 244px 起跳在 768px 上只排得下 2 列，卡片被拉得又宽又扁；
+         降到 210px 后 768 上 3 列、1024 上 4 列，宽高比更协调 */
+      .sp-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+    }
+
+    /* ---------- 平板横屏 / 窄笔记本（≤1180px） ---------- */
+    @media (max-width: 1180px) {
+      /* 3 列：8 个分组排成 3+3+2（末行 2 组），每组宽度 316px+，
+         「其他网站」切 3 列时每列 89px，链接不被截断 */
+      .nav-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+
+    /* ---------- 平板竖屏及以下（≤900px） ---------- */
+    @media (max-width: 900px) {
+      /* 2 列：8 个分组正好 2×4，整齐无残行 */
+      .nav-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .nav-group { max-width: none; }
+    }
+
+    /* ---------- 手机（≤720px） ---------- */
     @media (max-width: 720px) {
-      .topbar-inner { padding: 12px 16px; }
-      .page { padding: 28px 16px 40px; }
-      .page-foot { padding: 22px 16px 40px; }
+      /* 左右安全区一并带上：横屏时刘海在左右两侧 */
+      .topbar-inner {
+        padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left));
+      }
+      .page {
+        padding: 24px calc(16px + env(safe-area-inset-right)) 36px calc(16px + env(safe-area-inset-left));
+      }
+      .page-foot {
+        padding: 22px calc(16px + env(safe-area-inset-right)) 40px calc(16px + env(safe-area-inset-left));
+      }
       .brand-logo { width: 40px; height: 40px; border-radius: 21%; }
       .brand-text h1 { font-size: 1.14rem; }
-      /* 手机上副标题放宽到两行：窄屏一行放不下，单行 nowrap 会被截成「…点…」 */
+      /* 手机上副标题放宽到两行：窄屏一行放不下，单行 nowrap 会被截成「…点…」。
+         balance 让两行字数均衡，不出现「第二行只剩一个字」的孤字。 */
       .page-sub {
         font-size: .76rem;
         white-space: normal;
         display: -webkit-box;
         -webkit-line-clamp: 2;
         -webkit-box-orient: vertical;
+        text-wrap: balance;
         line-height: 1.45;
       }
-      .sp-section { margin: 30px 0 10px; }
-      .sp-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
-      .sp-card { padding: 15px 16px 13px; border-radius: 14px; }
-      .sp-desc { font-size: .79rem; }
+      .sp-section { margin: 28px 0 10px; }
+      /* 固定两列：原先 minmax(168px) 在 360px 宽的手机上两列放不下（168×2+12>328），
+         会掉成单列 —— 页面被拉到 1.1 万 px，手机上要滑十几屏。
+         固定两列后 360 上每张卡约 158px，仍是舒服的图文比例 */
+      .sp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .sp-card {
+        padding: 13px 13px 12px;
+        gap: 6px;
+        border-radius: 14px;
+      }
+      .sp-ico { width: 34px; height: 34px; font-size: 1.05rem; border-radius: 10px; }
+      .sp-name { font-size: .95rem; }
+      .sp-desc { font-size: .78rem; line-height: 1.55; }
+      .sp-arrow { font-size: .68rem; padding-top: 4px; }
+      .sp-tag { font-size: 9px; padding: 2px 6px; }
+      .sp-head { font-size: 1.08rem; }
+      .sp-sub { font-size: .82rem; margin: 6px 0 14px; }
+
       .theme-btn-label { display: none; }
-      .theme-btn { padding: 0 12px; }
+      .theme-btn { padding: 0; width: 44px; justify-content: center; gap: 6px; }
       .theme-panel { width: 190px; }
 
       /* 快捷导航搜索框（移动端）
@@ -1452,10 +1587,29 @@
       .nav-search .ico svg { width: 17px; height: 17px; }
       .nav-search .clear { right: 5px; padding: 9px 12px; font-size: 1.3rem; }
       .nav-search .hint { font-size: .8rem; margin-top: 12px; }
+
+      /* 快捷导航分组：手机上通栏堆叠，内部链接仍是 2 列（≥5 个的 3 列）。
+         单列时每行只有一组，等高拉齐没有意义，只会让 2 个链接的组空出一大截，
+         改回 auto 让卡片按内容高度收。 */
+      .nav-groups { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 10px; }
+      .nav-group { padding: 12px 14px 14px; }
+      .nav-grid { gap: 7px; }
+      .nav-link { padding: 11px 6px; font-size: .84rem; border-radius: 9px; }
     }
 
-    @media (max-width: 380px) {
-      .sp-grid { grid-template-columns: 1fr; }
+    /* ---------- 超窄手机（≤360px） ---------- */
+    @media (max-width: 360px) {
+      .page {
+        padding-left: calc(12px + env(safe-area-inset-left));
+        padding-right: calc(12px + env(safe-area-inset-right));
+      }
+      .topbar-inner {
+        padding-left: calc(12px + env(safe-area-inset-left));
+        padding-right: calc(12px + env(safe-area-inset-right));
+      }
+      .sp-grid { gap: 8px; }
+      .sp-card { padding: 12px 11px 11px; }
+      .sp-desc { font-size: .75rem; }
       .theme-panel { right: -4px; }
     }
 
@@ -2623,17 +2777,27 @@
 
       /* 每组最多显示两行，超出的在组内滚动。
          行高不写死：按钮的内边距、字号、行高一改，写死的像素就对不上了。
-         这里量出按钮的实际高度，× 2 行 + 1 个行间距，写成 max-height。 */
+         这里量出按钮的实际高度，× 2 行 + 1 个行间距，写成 max-height。
+         ⚠️ 每次重算前先把 maxHeight 清掉再量：带着上一轮的 max-height 量，
+            clientWidth 会因为滚动条出现而变窄，切 3 列 / 2 列的判断就会来回抖。 */
       function syncNavRowHeight() {
         var grids = document.querySelectorAll('.nav-grid');
         Array.prototype.forEach.call(grids, function (g) {
           var link = g.querySelector('.nav-link');
           if (!link) return;
+          g.style.maxHeight = '';
+          var total = g.querySelectorAll('.nav-link').length;
+          // ≥5 个链接且网格可用宽 ≥195px（3 列每列 ≈65px，4 个汉字放得下）→ 切 3 列
+          g.classList.toggle('nav-col3', total >= 5 && g.clientWidth >= 195);
           var rowH = link.getBoundingClientRect().height;
           if (!rowH) return;
           var gap = parseFloat(getComputedStyle(g).rowGap);
           if (!gap || isNaN(gap)) gap = 8;
-          g.style.maxHeight = Math.round(rowH * 2 + gap) + 'px';
+          var n = g.querySelectorAll('.nav-link:not(.hidden)').length;
+          var cols = g.classList.contains('nav-col3') ? 3 : 2;
+          // 可见链接全部放得下（≤2 行）就不限高：不出现滚动条，也不会误裁
+          var rows = Math.ceil(n / cols);
+          g.style.maxHeight = rows <= 2 ? 'none' : Math.round(rowH * 2 + gap) + 'px';
         });
       }
       syncNavRowHeight();
@@ -2641,7 +2805,18 @@
       if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
         document.fonts.ready.then(syncNavRowHeight);
       }
-      /* 搜索过滤后剩下的链接行数会变，但可见高度仍是两行，不用重算 */
+      /* 窗口尺寸变化会改列数（2 列↔3 列、通栏↔两列），要跟着重算 */
+      var navResizeTick = false;
+      window.addEventListener('resize', function () {
+        if (navResizeTick) return;
+        navResizeTick = true;
+        window.requestAnimationFrame(function () {
+          navResizeTick = false;
+          syncNavRowHeight();
+        });
+      }, { passive: true });
+      /* 搜索过滤后剩下的链接行数会变：收窄到 ≤2 行时要把限高放开，
+         否则会留一条能滚的「空滚动框」。apply() 里每次调用 syncNavRowHeight 即可。 */
 
       (function () {
         var input = document.getElementById('navSearch');
@@ -2678,6 +2853,8 @@
               hint.textContent = '没有找到「' + raw + '」';
             }
           }
+          // 过滤后可见链接变少 → 行数可能 ≤2，要让限高跟着放开（或恢复限高）
+          syncNavRowHeight();
         }
 
         input.addEventListener('input', apply);

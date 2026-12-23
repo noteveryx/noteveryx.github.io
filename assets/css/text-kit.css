@@ -130,7 +130,11 @@ body.tk-light .tk-bar.tk-folded .tk-fold{background:var(--bg2,#eef1f9);}
   }
   .tk-input{order:2;flex:1 1 auto;width:auto;min-width:0;}
   .tk-ok{order:3;flex:0 0 auto;}
-  .tk-chip{max-width:100%;}
+  .tk-chip{max-width:100%;padding:9px 11px;font-size:13px;}
+  /* 输入框 16px 防 iOS 聚焦放大；句子条按钮同步放大到可点尺寸 */
+  .tk-input{font-size:16px;padding:9px 11px;min-height:38px;}
+  .tk-ok{font-size:13.5px;padding:9px 12px;min-height:38px;}
+  .tk-fold{width:40px;height:40px;}
   .tk-bar.tk-list{flex-wrap:nowrap;}
   .tk-bar.tk-list .tk-chips{flex:0 0 auto;flex-wrap:nowrap;max-height:250px;}
   .tk-bar.tk-list .tk-chip{max-width:none;width:100%;}

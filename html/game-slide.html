@@ -44,6 +44,11 @@
     transition:background .18s,color .18s;
   }
   #lv button.on{background:var(--gk-accent,#635bff);color:#fff;}
+  /* 手机端难度钮 24px → 36px，手指点按不落空 */
+  @media (max-width:600px){
+    #lv{width:max-content;max-width:calc(100vw - 24px);}
+    #lv button{min-height:36px;padding:8px 12px;font-size:13px;white-space:nowrap;flex:0 0 auto;}
+  }
 </style>
   <script src="../assets/js/theme-kit.js" defer></script>
   <script src="../assets/js/nav-kit.js" defer></script>

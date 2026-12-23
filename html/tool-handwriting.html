@@ -210,6 +210,8 @@
   textarea:focus-visible,[tabindex]:focus-visible,[contenteditable]:focus-visible{
     outline:2px solid currentColor;outline-offset:2px;
   }
+  /* 手机端输入框字号 ≥16px，防 iOS Safari 聚焦自动放大整页 */
+  @media (max-width:640px){ .trace input{font-size:16px;} }
 </style>
   <script src="../assets/js/nav-kit.js" defer></script>
   <script src="../assets/js/fs-kit.js" defer></script>

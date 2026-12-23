@@ -66,6 +66,9 @@
     top:50%;transform:translateY(-50%);
     z-index:6;
   }
+  /* 被 tools-slot 收进竖排工具列后，top 已被钉到 14px；
+     若仍保留 translateY(-50%)，多钮竖排会把整列顶出屏幕上方（768 平板上 top=-60px）。 */
+  .palette.kb-tools-float{transform:none !important;}
 
   /* 底部工具条 */
   .bar{

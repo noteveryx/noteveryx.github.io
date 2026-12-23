@@ -44,6 +44,13 @@
     transition:background .18s,color .18s;
   }
   #lv button.on{background:var(--gk-accent,#635bff);color:#fff;}
+  /* 手机端难度钮 24px → 36px，手指点按不落空 */
+  /* #lv 是 left:50% 的 fixed 元素，shrink-to-fit 可用宽只有 50vw；
+     按钮放大后必须显式给 width:max-content，否则三个按钮被压窄、文字折成两行。 */
+  @media (max-width:600px){
+    #lv{width:max-content;max-width:calc(100vw - 24px);}
+    #lv button{min-height:36px;padding:8px 12px;font-size:13px;white-space:nowrap;flex:0 0 auto;}
+  }
 </style>
   <script src="../assets/js/theme-kit.js" defer></script>
   <script src="../assets/js/nav-kit.js" defer></script>

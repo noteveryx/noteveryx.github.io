@@ -302,7 +302,9 @@ body.gk-has-dpad .tip {
 
 /* ---------- 窄屏 ---------- */
 @media (max-width: 420px) {
-  .gk-hud { left: calc(58px + env(safe-area-inset-left)); max-width: calc(100vw - 120px); }
+  /* 返回键与右侧圆钮统一 44px 触控区；HUD 跟着右移让位，避免叠在一起 */
+  .gk-back { width: 44px; height: 44px; }
+  .gk-hud { left: calc(66px + env(safe-area-inset-left)); max-width: calc(100vw - 128px); }
   .gk-stat { padding: 4px 9px 5px; min-width: 46px; }
   .gk-val { font-size: 13.5px; }
   /* 按钮从 34px 提到 44px：34px 只有推荐触控目标（44×44）的 77%，

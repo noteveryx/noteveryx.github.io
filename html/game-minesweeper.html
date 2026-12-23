@@ -38,6 +38,13 @@
   }
   .lv button:hover{color:#fff;background:rgba(255,255,255,.08);}
   .lv button.on{background:var(--gk-accent,#635bff);color:#fff;}
+  /* 手机端难度钮 25px → 36px，手指点按不落空 */
+  /* 320px 窄屏下三个档位按钮总宽 277px > left:60px 后的可用宽 260px，
+     改居中 + max-content 让整条难度栏完整落在视口内，不被裁掉右侧 */
+  @media (max-width:600px){
+    .lv{left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);}
+    .lv button{min-height:36px;padding:8px 11px;font-size:12px;white-space:nowrap;flex:0 0 auto;}
+  }
 
   .tip{
     position:fixed;z-index:12;left:50%;transform:translateX(-50%);

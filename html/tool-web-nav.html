@@ -224,6 +224,11 @@ body{
         本页唯一的 sticky 是顶部吸顶搜索条，吸顶后位于 0~110，
         与右下角的坞本来就不冲突，所以这里直接钉死坞的 bottom。 */
   .dk.dk-bottom{bottom:calc(18px + env(safe-area-inset-bottom)) !important}
+
+  /* 手机端触控目标：来源筛选 chip 由 31px 提到 38px；搜索框 16px 防 iOS 聚焦放大 */
+  .chip{min-height:38px;padding:8px 13px;}
+  .wn-search input{font-size:16px;}
+  .wn-clear{width:36px;height:36px;}
 }
 @media (max-width:560px){
   .wn-wrap{padding:0 13px}
