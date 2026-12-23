@@ -26,7 +26,7 @@
     --hub-line:rgba(255,255,255,.09);
     --hub-ink:rgba(255,255,255,.92);
     --hub-ink2:rgba(255,255,255,.55);
-    --hub-ink3:rgba(255,255,255,.32);
+    --hub-ink3:rgba(255,255,255,.52);
   }
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
@@ -111,7 +111,9 @@
   .meta{display:flex;align-items:baseline;gap:8px;}
   .nm{font-size:15.5px;font-weight:700;letter-spacing:.02em;}
   .ct{
-    font-size:10.5px;color:var(--hub-ink3);
+    /* 分类标签原来 10.5px —— 小于 11px 在高分屏上糊成一团，
+       提到 11.5px；--hub-ink3 已在 game-theme.css 里提到 .52 白。 */
+    font-size:11.5px;color:var(--hub-ink3);
     border:1px solid var(--hub-line);border-radius:999px;padding:2px 7px;
   }
   .ds{

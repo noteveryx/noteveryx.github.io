@@ -25,19 +25,21 @@
     position:fixed;z-index:35;
     left:calc(60px + env(safe-area-inset-left));
     top:calc(72px + env(safe-area-inset-top));
-    display:flex;gap:3px;padding:4px;border-radius:12px;
+    /* 档位间距 3px → 6px：三个难度钮挨得太近，手指容易点错档。
+       配合下面的 36px 最小高度，一档一档点得准。 */
+    display:flex;gap:6px;padding:4px;border-radius:12px;
     background:rgba(12,16,24,.58);
     border:1px solid rgba(255,255,255,.12);
     -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   }
   .lv button{
     border:none;background:transparent;color:rgba(255,255,255,.62);
-    font-family:inherit;font-size:11px;font-weight:600;letter-spacing:.04em;
+    font-family:inherit;font-size:11.5px;font-weight:600;letter-spacing:.04em;
     padding:5px 9px;border-radius:9px;cursor:pointer;white-space:nowrap;
     transition:background-color .15s ease,color .15s ease;
   }
   .lv button:hover{color:#fff;background:rgba(255,255,255,.08);}
-  .lv button.on{background:var(--gk-accent,#635bff);color:#fff;}
+  .lv button.on{background:var(--gk-on,#635bff);color:#fff;}
   /* 手机端难度钮 25px → 36px，手指点按不落空 */
   /* 320px 窄屏下三个档位按钮总宽 277px > left:60px 后的可用宽 260px，
      改居中 + max-content 让整条难度栏完整落在视口内，不被裁掉右侧 */
@@ -52,7 +54,7 @@
     font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.58);
     pointer-events:none;user-select:none;white-space:nowrap;
   }
-  @media (max-width:420px){ .tip{font-size:10px;letter-spacing:.02em;} }
+  @media (max-width:420px){ .tip{font-size:11px;letter-spacing:.02em;} }
 </style>
   <script src="../assets/js/theme-kit.js" defer></script>
   <script src="../assets/js/nav-kit.js" defer></script>
@@ -62,7 +64,7 @@
   <link rel="stylesheet" href="../assets/css/tools-slot.css">
 </head>
 <body>
-<canvas id="cv"></canvas>
+<canvas id="cv" role="img" aria-label="扫雷雷区"></canvas>
 
 <div class="lv" id="lv">
   <button type="button" data-lv="0" class="on">初级 9×9</button>

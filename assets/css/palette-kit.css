@@ -255,12 +255,19 @@ body.pk-open .ui{opacity:1 !important;}
   .pk-sv-wrap{height:150px;}
   .pk-trigger{width:42px;height:42px;}
   .pk-trigger i{inset:9px;}
-  /* 手机端输入框字号 ≥16px：iOS Safari 聚焦小于 16px 的输入框会自动放大整页，
-     调色板 HEX 输入框原先 12.5px，输入色值时整个页面会被撑大、滚动位置跳走 */
-  .pk-foot .pk-hex{font-size:16px;}
   /* 触控目标放大到 ≥34px：原先关闭钮 24px、配色方案钮约 25px，手指容易点空 */
   .pk-close{width:36px;height:36px;font-size:14px;}
   .pk-harm{padding:9px 2px;font-size:11px;}
+}
+/* ---------- 触屏：输入框字号 ≥16px ----------
+   iOS Safari 聚焦字号 <16px 的输入框会自动放大整页，
+   调色板 HEX 输入框原先 12.5px，输入色值时页面被撑大、滚动位置跳走。
+
+   这里用「指针类型」而不是宽度判断：iPad（768px 宽）和平板横屏
+   （844×390）都是触屏，宽度远大于 600px 的手机断点，
+   只按 max-width 写的话这些设备仍会中招。 */
+@media (hover:none) and (pointer:coarse){
+  .pk-foot .pk-hex{font-size:16px;}
 }
 @media (max-width:340px){
   .pk-grid{grid-template-columns:repeat(7,1fr);}

@@ -691,7 +691,7 @@
       overscroll-behavior: contain;   /* 滚到底别把整页带着一起滚 */
       scrollbar-width: thin;         /* Firefox */
     }
-    /* 链接数 ≥5 的组（目前是「其他网站」6 个）：组够宽时切 3 列，3+3 两行正好放全。
+    /* 链接数 ≥5 的组（目前是「其他网站」5 个）：组够宽时切 3 列，3+2 两行正好放全。
        以前 2 列放不下第 5、6 个，被裁在组内滚动条后面，页面上根本看不出来。
        ⚠️ 用 JS 判定（见 syncNavRowHeight）+ 类名，不用容器查询：
           CQ 只能给「后代」改样式，改不了容器自身；而 .nav-grid 若作容器就改不到自己。
@@ -2111,7 +2111,7 @@
 
     <!-- ============ 板块六：快捷导航 ============ -->
     <section class="sp-section" id="sec-nav">
-      <h2 class="sp-head"><span class="sp-emoji" aria-hidden="true">🧭</span>快捷导航 <span class="sp-count" id="navCount">30</span></h2>
+      <h2 class="sp-head"><span class="sp-emoji" aria-hidden="true">🧭</span>快捷导航 <span class="sp-count" id="navCount">29</span></h2>
       <p class="sp-sub">新闻 · 财经 · 门户常用站点直达，点击在新标签页打开。</p>
       <div class="nav-search" id="navSearchBox">
         <!-- 图标和清空按钮必须只对「输入框」居中，
@@ -2190,7 +2190,6 @@
         <div class="nav-group">
           <h3>其他网站</h3>
           <div class="nav-grid">
-            <a class="nav-link" href="https://tianya.im/" target="_blank" rel="noopener noreferrer">天涯社区</a>
             <a class="nav-link" href="https://www.baidu.com/s?word=%E5%A4%A9%E6%B0%94%E9%A2%84%E6%8A%A5" target="_blank" rel="noopener noreferrer">天气预报</a>
             <a class="nav-link" href="https://www.baidu.com/s?word=%E4%B8%87%E5%B9%B4%E5%8E%86" target="_blank" rel="noopener noreferrer">万年历</a>
             <a class="nav-link" href="https://m.douban.com/home_guide" target="_blank" rel="noopener noreferrer">豆瓣</a>

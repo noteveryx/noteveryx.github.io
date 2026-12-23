@@ -139,3 +139,14 @@ body.tk-light .tk-bar.tk-folded .tk-fold{background:var(--bg2,#eef1f9);}
   .tk-bar.tk-list .tk-chips{flex:0 0 auto;flex-wrap:nowrap;max-height:250px;}
   .tk-bar.tk-list .tk-chip{max-width:none;width:100%;}
 }
+
+/* ---------- 触屏：输入框字号 ≥16px（不限视口宽度） ----------
+   iOS Safari 聚焦字号 <16px 的输入框会自动放大整页。
+   上面那条规则挂在 max-width:640px 上，只覆盖竖屏手机；
+   手机横屏（844×390）、iPad（768px）都超过这个宽度，
+   聚焦时同样会整页放大 —— 这里按「指针类型」判定，
+   只要是触屏就一律 16px，与视口宽窄无关。 */
+@media (hover:none) and (pointer:coarse){
+  .tk-input{font-size:16px;}
+  .tk-ok{font-size:14px;}
+}

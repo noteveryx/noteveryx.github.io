@@ -26,7 +26,7 @@
     font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.58);
     pointer-events:none;user-select:none;white-space:nowrap;
   }
-  @media (max-width:420px){ .tip{font-size:10px;letter-spacing:.02em;} }
+  @media (max-width:420px){ .tip{font-size:11px;letter-spacing:.02em;} }
   .gk-label{display:none;}
 
   /* 难度切换条（z-index 必须高于 .gk-overlay(30)，否则结束面板会挡住它） */
@@ -44,7 +44,7 @@
     color:rgba(255,255,255,.55);background:transparent;
     transition:background .18s,color .18s;
   }
-  #lv button.on{background:var(--gk-accent,#635bff);color:#fff;}
+  #lv button.on{background:var(--gk-on,#635bff);color:#fff;}
   /* 手机端难度钮 24px → 36px，手指点按不落空 */
   @media (max-width:600px){
     #lv{width:max-content;max-width:calc(100vw - 24px);}
@@ -59,7 +59,7 @@
   <link rel="stylesheet" href="../assets/css/tools-slot.css">
 </head>
 <body>
-<canvas id="cv"></canvas>
+<canvas id="cv" role="img" aria-label="记忆翻牌牌面"></canvas>
 <div id="lv">
   <button type="button" data-lv="0" class="on">8 对</button>
   <button type="button" data-lv="1">12 对</button>

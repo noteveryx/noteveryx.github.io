@@ -26,7 +26,7 @@
     font-size:11px;letter-spacing:.08em;color:rgba(255,255,255,.58);
     pointer-events:none;user-select:none;white-space:nowrap;
   }
-  @media (max-width:420px){ .tip{font-size:10px;letter-spacing:.02em;} }
+  @media (max-width:420px){ .tip{font-size:11px;letter-spacing:.02em;} }
   .gk-label{display:none;}
 
   /* 输入区（唯一需要 DOM 输入的游戏） */
@@ -52,7 +52,7 @@
   #go{
     flex:none;appearance:none;border:0;cursor:pointer;
     width:52px;height:46px;border-radius:13px;
-    background:var(--gk-accent,#635bff);color:#fff;
+    background:var(--gk-on,#635bff);color:#fff;
     font:700 15px/1 -apple-system,"PingFang SC",system-ui,sans-serif;
     transition:filter .15s,transform .1s;
   }
@@ -149,7 +149,7 @@
   <link rel="stylesheet" href="../assets/css/tools-slot.css">
 </head>
 <body>
-<canvas id="cv"></canvas>
+<canvas id="cv" role="img" aria-label="中文接龙词库界面"></canvas>
 <div class="tip">上一个词的尾字 = 下一个词的首字 · 词要来自词库</div>
 <div id="bar">
   <input id="inp" type="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="接一个词…" maxlength="8">

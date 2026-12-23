@@ -102,7 +102,11 @@
     prevCard.appendChild(el('div', { class: 'tb-card-title', text: '预览' }));
     var prevBox = el('div', { class: 'tb-preview' });
     /* 没上传时画布是空的，直接显示会留一块没内容的方框，先藏起来放提示语 */
-    var canvas = el('canvas', { style: 'max-width:100%;display:none' });
+    var canvas = el('canvas', {
+      style: 'max-width:100%;display:none',
+      role: 'img',
+      'aria-label': '图片处理预览'
+    });
     var emptyTip = el('p', { class: 'tb-hint', style: 'margin:0;padding:16px 0;text-align:center', text: '上传图片后在这里预览' });
     prevBox.appendChild(canvas);
     prevBox.appendChild(emptyTip);

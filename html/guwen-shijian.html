@@ -17,7 +17,14 @@
   --paper:#f7f1e3;
   --ink:#211d17;
   --ink-2:#4b4336;
-  --ink-3:#8b7f68;
+  /* ink-3 是页里最淡的一档墨色，用在旁注、提示、章节标签上。
+     原来 #8b7f68 在米白纸底（--paper #f8f0e2）上只有 3.5:1，
+     小字号的旁注读着发虚。压深到 #756a55（4.7:1），
+     仍是「淡墨」的观感，但可读性达标。
+     —— 再压深到 #6c624e：#756a55 只对着「纸底」校准，
+     而页面底部那层 radial-gradient 的最深色是 #ece0c6，
+     旁注落在那儿只有 4.06:1。#6c624e 在两种底色上都 ≥4.6:1。 */
+  --ink-3:#6c624e;
   --seal:#a8382c;
   --gold:#b08b4f;
   --kai:"Kaiti SC","STKaiti","KaiTi","楷体","Songti SC",serif;
@@ -118,7 +125,7 @@ body::before{
   font-size:clamp(32px,5.2vw,46px);letter-spacing:.1em;line-height:1.32;
   margin:10px 0 8px}
 .ch-meta{font-size:.88rem;letter-spacing:.16em;color:var(--ink-3)}
-.tag{display:inline-block;margin-left:10px;font-size:.68rem;letter-spacing:.14em;
+.tag{display:inline-block;margin-left:10px;font-size:.75rem;letter-spacing:.14em;
   padding:1px 8px;border:1px solid rgba(168,56,44,.34);color:var(--seal);
   border-radius:2px;vertical-align:2px;line-height:1.7}
 .ch-quote{margin:34px 0 30px;padding:4px 0 4px 22px;
@@ -128,8 +135,17 @@ body::before{
 .ch-body p.orig{text-indent:2em;font-size:clamp(16px,2.1vw,17.5px);
   line-height:2.55;letter-spacing:.05em;color:#2b261e;text-align:justify}
 .ch-body p.orig ruby{ruby-align:center;ruby-position:over}
-.ch-body p.orig rt{font-family:var(--py);font-size:.43em;font-weight:400;
-  letter-spacing:.01em;color:#a1906f;padding:0 1px;line-height:1.1;
+/* 注音（拼音）。
+   原来 #a1906f 在纸底上只有 2.38:1，注音几乎看不清；
+   字号 .43em 在手机上折合 6.7px，比正文小到读不出来。
+   颜色压到 #6e6148（两种纸底上都 ≥4.6:1），
+   字号用 max(.52em, 11px) —— 相对正文的比例保住，
+   再兜一个 11px 的下限（实测相邻注音矩形无重叠，不挤压正文）。
+   引文块（.ch-quote）里的注音原来没被这条规则覆盖到，
+   走浏览器默认的 0.5em —— 手机上只有 9px，一并拉进来。 */
+.ch-body p.orig rt,
+.ch-quote rt{font-family:var(--py);font-size:max(.52em,11px);font-weight:400;
+  letter-spacing:.01em;color:#6e6148;padding:0 1px;line-height:1.1;
   font-feature-settings:"kern"}
 .hide-py rt{display:none}
 .hide-py .ch-body p.orig{line-height:2.16}

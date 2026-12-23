@@ -23,13 +23,18 @@ html[data-theme="midnight"] {
   --gk-bg: #080a11;
   --gk-accent: #635bff;
   --gk-accent2: #4a3fd8;
+  /* 白字底色：--gk-accent 作底时白字常不足 4.5:1（青瓷 2.96、stone 3.38、
+     sunset 4.44）。--gk-on 是同色相压深后的「可承载白字」版本，
+     专供「白字 + 实色底」的按钮（难度选中态、主行动钮）使用。 */
+  --gk-on: #635bff;
+  --gk-on2: #4a3fd8;
   --hub-accent: #635bff;
   --hub-bg: #080a11;
   --hub-card: rgba(255, 255, 255, .045);
   --hub-line: rgba(255, 255, 255, .09);
   --hub-ink: rgba(255, 255, 255, .92);
   --hub-ink2: rgba(255, 255, 255, .55);
-  --hub-ink3: rgba(255, 255, 255, .32);
+  --hub-ink3: rgba(255, 255, 255, .52);
   --card: #141827;
   --panel: #141827;
   --text: #f0f2ff;
@@ -49,13 +54,18 @@ html[data-theme="ink"] {
   --gk-bg: #050d0d;
   --gk-accent: #2aa79b;
   --gk-accent2: #1d7f76;
+  /* 白字底色：--gk-accent 作底时白字常不足 4.5:1（青瓷 2.96、stone 3.38、
+     sunset 4.44）。--gk-on 是同色相压深后的「可承载白字」版本，
+     专供「白字 + 实色底」的按钮（难度选中态、主行动钮）使用。 */
+  --gk-on: #218279;
+  --gk-on2: #1d7f76;
   --hub-accent: #2aa79b;
   --hub-bg: #050d0d;
   --hub-card: rgba(255, 255, 255, .045);
   --hub-line: rgba(255, 255, 255, .09);
   --hub-ink: rgba(255, 255, 255, .92);
   --hub-ink2: rgba(255, 255, 255, .55);
-  --hub-ink3: rgba(255, 255, 255, .32);
+  --hub-ink3: rgba(255, 255, 255, .52);
   --card: #101d1d;
   --panel: #101d1d;
   --text: #e8fbf7;
@@ -75,13 +85,18 @@ html[data-theme="emerald"] {
   --gk-bg: #06110d;
   --gk-accent: #1e7a4c;
   --gk-accent2: #3fa06a;
+  /* 白字底色：--gk-accent 作底时白字常不足 4.5:1（青瓷 2.96、stone 3.38、
+     sunset 4.44）。--gk-on 是同色相压深后的「可承载白字」版本，
+     专供「白字 + 实色底」的按钮（难度选中态、主行动钮）使用。 */
+  --gk-on: #1e7a4c;
+  --gk-on2: #348457;
   --hub-accent: #3fa06a;
   --hub-bg: #06110d;
   --hub-card: rgba(255, 255, 255, .045);
   --hub-line: rgba(255, 255, 255, .09);
   --hub-ink: rgba(255, 255, 255, .92);
   --hub-ink2: rgba(255, 255, 255, .55);
-  --hub-ink3: rgba(255, 255, 255, .32);
+  --hub-ink3: rgba(255, 255, 255, .52);
   --card: #101d16;
   --panel: #101d16;
   --text: #eafaf0;
@@ -101,13 +116,18 @@ html[data-theme="sunset"] {
   --gk-bg: #120904;
   --gk-accent: #bf5b1b;
   --gk-accent2: #e99342;
+  /* 白字底色：--gk-accent 作底时白字常不足 4.5:1（青瓷 2.96、stone 3.38、
+     sunset 4.44）。--gk-on 是同色相压深后的「可承载白字」版本，
+     专供「白字 + 实色底」的按钮（难度选中态、主行动钮）使用。 */
+  --gk-on: #b9581b;
+  --gk-on2: #a26832;
   --hub-accent: #e99342;
   --hub-bg: #120904;
   --hub-card: rgba(255, 255, 255, .045);
   --hub-line: rgba(255, 255, 255, .09);
   --hub-ink: rgba(255, 255, 255, .92);
   --hub-ink2: rgba(255, 255, 255, .55);
-  --hub-ink3: rgba(255, 255, 255, .32);
+  --hub-ink3: rgba(255, 255, 255, .52);
   --card: #21140c;
   --panel: #21140c;
   --text: #fff3e8;
@@ -127,13 +147,18 @@ html[data-theme="violet"] {
   --gk-bg: #0c0818;
   --gk-accent: #6e56cf;
   --gk-accent2: #9b7ede;
+  /* 白字底色：--gk-accent 作底时白字常不足 4.5:1（青瓷 2.96、stone 3.38、
+     sunset 4.44）。--gk-on 是同色相压深后的「可承载白字」版本，
+     专供「白字 + 实色底」的按钮（难度选中态、主行动钮）使用。 */
+  --gk-on: #6e56cf;
+  --gk-on2: #7e67b6;
   --hub-accent: #9b7ede;
   --hub-bg: #0c0818;
   --hub-card: rgba(255, 255, 255, .045);
   --hub-line: rgba(255, 255, 255, .09);
   --hub-ink: rgba(255, 255, 255, .92);
   --hub-ink2: rgba(255, 255, 255, .55);
-  --hub-ink3: rgba(255, 255, 255, .32);
+  --hub-ink3: rgba(255, 255, 255, .52);
   --card: #191330;
   --panel: #191330;
   --text: #f2edff;
@@ -153,13 +178,18 @@ html[data-theme="stone"] {
   --gk-bg: #0b0b0d;
   --gk-accent: #8b8b93;
   --gk-accent2: #b4b4bc;
+  /* 白字底色：--gk-accent 作底时白字常不足 4.5:1（青瓷 2.96、stone 3.38、
+     sunset 4.44）。--gk-on 是同色相压深后的「可承载白字」版本，
+     专供「白字 + 实色底」的按钮（难度选中态、主行动钮）使用。 */
+  --gk-on: #74747b;
+  --gk-on2: #75757a;
   --hub-accent: #b4b4bc;
   --hub-bg: #0b0b0d;
   --hub-card: rgba(255, 255, 255, .045);
   --hub-line: rgba(255, 255, 255, .09);
   --hub-ink: rgba(255, 255, 255, .92);
   --hub-ink2: rgba(255, 255, 255, .55);
-  --hub-ink3: rgba(255, 255, 255, .32);
+  --hub-ink3: rgba(255, 255, 255, .52);
   --card: #17171a;
   --panel: #17171a;
   --text: #f0f0f2;
@@ -179,13 +209,18 @@ html[data-theme="crimson"] {
   --gk-bg: #11060a;
   --gk-accent: #b8324a;
   --gk-accent2: #e05a72;
+  /* 白字底色：--gk-accent 作底时白字常不足 4.5:1（青瓷 2.96、stone 3.38、
+     sunset 4.44）。--gk-on 是同色相压深后的「可承载白字」版本，
+     专供「白字 + 实色底」的按钮（难度选中态、主行动钮）使用。 */
+  --gk-on: #b8324a;
+  --gk-on2: #c24e63;
   --hub-accent: #e05a72;
   --hub-bg: #11060a;
   --hub-card: rgba(255, 255, 255, .045);
   --hub-line: rgba(255, 255, 255, .09);
   --hub-ink: rgba(255, 255, 255, .92);
   --hub-ink2: rgba(255, 255, 255, .55);
-  --hub-ink3: rgba(255, 255, 255, .32);
+  --hub-ink3: rgba(255, 255, 255, .52);
   --card: #221016;
   --panel: #221016;
   --text: #ffeef1;

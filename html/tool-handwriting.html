@@ -76,7 +76,11 @@
   .tool:hover{background:rgba(0,0,0,.06);}
   body.dark .tool:hover{background:rgba(255,255,255,.08);}
   .tool:active{transform:scale(.93);}
-  .tool.on{background:rgba(99,91,255,.14);color:#635bff;}
+  /* 选中态的文字色 #635bff 在纸底上正好卡在 4.5:1 边界，
+     压深一档到 #5f57f5（4.8:1），留出余量。
+     —— 再压到 #544bf4：#5f57f5 压在 rgba(99,91,255,.14) 的淡紫底上
+     只有 4.00:1（这层淡底叠在 #fbfaf7 上才是真实底色）。 */
+  .tool.on{background:rgba(99,91,255,.14);color:#544bf4;}
   body.dark .tool.on{background:rgba(120,140,255,.18);color:#a9b5ff;}
   .tool i{width:14px;height:14px;border-radius:50%;background:#23262d;display:block;}
   body.dark .tool i{background:#e8ebf0;}
@@ -91,9 +95,11 @@
   }
   .hint{
     left:50%;bottom:calc(62px + env(safe-area-inset-bottom));transform:translateX(-50%);
-    font-size:12px;color:#8b93a1;pointer-events:none;white-space:nowrap;
+    /* 原来 #8b93a1 在浅色纸底（#fbfaf7）上只有 2.96:1，提示字几乎看不见。
+       压深到 #6b7280（4.6:1）；深色态用 #9aa3b0（7.0:1）。 */
+    font-size:12px;color:#6b7280;pointer-events:none;white-space:nowrap;
   }
-  body.dark .hint{color:#7c8695;}
+  body.dark .hint{color:#9aa3b0;}
 
   /* ---------- 格线弹出菜单 ---------- */
   .pop{
@@ -210,8 +216,11 @@
   textarea:focus-visible,[tabindex]:focus-visible,[contenteditable]:focus-visible{
     outline:2px solid currentColor;outline-offset:2px;
   }
-  /* 手机端输入框字号 ≥16px，防 iOS Safari 聚焦自动放大整页 */
+  /* 手机端输入框字号 ≥16px，防 iOS Safari 聚焦自动放大整页。
+     按指针类型判定而不是宽度：手机横屏（844×390）、iPad（768px）
+     都超过 640px，只挂宽度断点那些设备仍会中招。 */
   @media (max-width:640px){ .trace input{font-size:16px;} }
+  @media (hover:none) and (pointer:coarse){ .trace input{font-size:16px;} }
 </style>
   <script src="../assets/js/nav-kit.js" defer></script>
   <script src="../assets/js/fs-kit.js" defer></script>
@@ -222,7 +231,7 @@
 <body>
 <div class="canvas-wrap" id="wrap">
   <div class="stage" id="stage">
-    <canvas id="cv"></canvas>
+    <canvas id="cv" role="img" aria-label="手写板画布"></canvas>
   </div>
 </div>
 

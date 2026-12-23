@@ -217,6 +217,21 @@ def local_names(path):
     return sorted(out)
 
 
+def remote_exists(parent_entry_id, name):
+    """上传前实时复核远端是否已存在同名条目（防竞态重复）。
+
+    外部进程可能与本脚本并发上传同一篇文档，导致出现两条同名条目
+    （2026-12-23 视频文案 2026-12-23 出现 file + page 两条）。
+    因此真正写入前必须再拉一次远端清单做存在性判断。
+    """
+    try:
+        return name in set(list_remote(parent_entry_id))
+    except Exception as e:
+        # 复核失败不阻断写入，交由主流程复验兜底
+        print("  [warn] 远端存在性复核失败（不阻断）: %s" % str(e)[:200], file=sys.stderr)
+        return False
+
+
 def upload_file(name, parent_entry_id, file_path):
     size = os.path.getsize(file_path)
     ap = call("file_apply_upload", {
@@ -343,6 +358,14 @@ def main():
     prog = load_progress()
     for i, it in enumerate(items, 1):
         if it["key"] in prog["done"]:
+            continue
+        # 上传前实时复核：外部进程可能已并发上传同一篇，避免产生同名重复条目
+        if remote_exists(it["parent_id"], it["name"]):
+            prog["done"][it["key"]] = "skipped_exists"
+            prog["failed"] = [f for f in prog["failed"] if f.get("key") != it["key"]]
+            save_progress(prog)
+            print("[%d/%d] SKIP %s -> 远端已存在，跳过" % (i, len(items), it["key"]),
+                  file=sys.stderr)
             continue
         fn = upload_page if it["kind"] == "page" else upload_file
         try:

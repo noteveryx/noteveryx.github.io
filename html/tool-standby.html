@@ -31,7 +31,8 @@
     --glow1: rgba(63, 160, 106, .08);
     --glow2: rgba(63, 160, 106, .05);
     --logo-glow: rgba(63, 160, 106, .35);
-    --on-brand: #fff;
+    /* 默认青瓷绿 brand #3fa06a 上白字只有 3.26:1，改用深墨前景（5.77:1） */
+    --on-brand: #071410;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; }
@@ -199,7 +200,10 @@
   .cal-nav button:active { transform: scale(.92); }
   .cal-nav button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
   .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 1px; }
-  .cal-wd { font-size: .62rem; font-weight: 600; color: var(--muted); text-align: center; padding: 2px 0 4px; }
+  /* 日历字号：全部抬到 ≥11px（.70rem）。
+     原来星期头 .62rem、副文 .54rem 在 PC 上只有 9.9 / 8.6px，
+     手机横屏更是 8.3 / 6.7px —— 那种尺寸在手机上根本认不出字。 */
+  .cal-wd { font-size: .70rem; font-weight: 600; color: var(--muted); text-align: center; padding: 2px 0 4px; }
   .cal-d {
     display: flex;
     flex-direction: column;
@@ -213,9 +217,9 @@
     line-height: 1.12;
     transition: background-color .14s;
   }
-  .cal-d-num { font-size: .78rem; font-variant-numeric: tabular-nums; }
+  .cal-d-num { font-size: .84rem; font-variant-numeric: tabular-nums; }
   .cal-d-sub {
-    font-size: .54rem;
+    font-size: .70rem;
     color: var(--muted);
     /* 英文下 "Beginning of Winter" 这类词组一行放不下，
        nowrap 会溢出格子、盖住相邻日期的数字 —— 允许换行才展示得完整 */
@@ -236,7 +240,10 @@
     font-weight: 700;
     box-shadow: 0 4px 14px -4px var(--logo-glow);
   }
-  .cal-d.today .cal-d-sub { color: rgba(255, 255, 255, .82); }
+  /* 原来硬编码白字 82%：在默认绿（2.70）、midnight（2.17）、ink（2.47）、
+     stone（1.38）四套主题的 brand 底上都读不清。改为跟随 --on-brand
+     且不透明 —— 各主题的 on-brand 都是在该 brand 上可读的那个色。 */
+  .cal-d.today .cal-d-sub { color: var(--on-brand, #fff); }
   .cal-d.today .cal-d-sub.term { color: var(--on-brand, #fff); }
   /* 节气当天恰好是农历初一：小字让位给节气，用左上小点提示「月初」 */
   .cal-d.first-mark { position: relative; }
@@ -290,10 +297,10 @@
     .cal-title { font-size: clamp(.98rem, 1.9vmin, 1.4rem); }
     .cal-nav { gap: 8px; }
     .cal-nav button { width: clamp(26px, 3vmin, 38px); height: clamp(26px, 3vmin, 38px); font-size: clamp(.9rem, 1.6vmin, 1.2rem); border-radius: 9px; }
-    .cal-wd { font-size: clamp(.64rem, 1.2vmin, 1rem); padding: 2px 0 clamp(4px, .9vmin, 10px); }
+    .cal-wd { font-size: clamp(.70rem, 1.35vmin, 1.1rem); padding: 2px 0 clamp(4px, .9vmin, 10px); }
     .cal-d { min-height: clamp(40px, 4.9vmin, 70px); border-radius: 10px; }
-    .cal-d-num { font-size: clamp(.8rem, 1.5vmin, 1.22rem); }
-    .cal-d-sub { font-size: clamp(.55rem, 1.05vmin, .88rem); }
+    .cal-d-num { font-size: clamp(.84rem, 1.6vmin, 1.28rem); }
+    .cal-d-sub { font-size: clamp(.70rem, 1.2vmin, .95rem); }
     .stat-list { gap: clamp(12px, 1.8vmin, 20px); }
     .stat { gap: clamp(6px, .9vmin, 10px); }
     .stat-top { font-size: clamp(.72rem, 1.25vmin, .98rem); }
@@ -467,10 +474,10 @@
     .cal-head { margin-bottom: 8px; }
     .cal-title { font-size: .92rem; }
     .cal-nav button { width: 34px; height: 34px; font-size: .9rem; }
-    .cal-wd { font-size: .58rem; padding: 0 0 4px; }
+    .cal-wd { font-size: .70rem; padding: 0 0 4px; }
     .cal-d { min-height: 36px; }
-    .cal-d-num { font-size: .74rem; }
-    .cal-d-sub { font-size: .52rem; }
+    .cal-d-num { font-size: .78rem; }
+    .cal-d-sub { font-size: .70rem; }
     .cal-d.first-mark::after { top: 3px; left: 4px; }
 
     .view-dots { display: flex; }
@@ -482,9 +489,12 @@
     .stage-main { gap: 10px; }
     .cal-card { width: min(344px, 94vw); padding: 10px 10px 8px; border-radius: 15px; }
     .cal-d { min-height: 28px; }
-    .cal-d-num { font-size: .68rem; }
-    .cal-d-sub { font-size: .46rem; }
+    .cal-d-num { font-size: .74rem; }
+    .cal-d-sub { font-size: .70rem; }
     .cal-nav button { width: 22px; height: 22px; }
+    /* 屏幕矮 + 英文：副文换行会把格子撑到 60px，整个日历撑出屏幕。
+       中文「初四」「立春」两个字放得下，保留。 */
+    .cal-grid.en .cal-d-sub { display: none; }
   }
   /* 超矮竖屏（320×568 一类）：收掉 logo、缩表盘、月历再压扁 */
   @media (max-width: 1023px) and (orientation: portrait) and (max-height: 620px) {
@@ -499,11 +509,12 @@
     .cal-head { margin-bottom: 2px; }
     .cal-title { font-size: .8rem; }
     .cal-nav button { width: 20px; height: 20px; font-size: .74rem; }
-    .cal-wd { font-size: .5rem; padding: 0 0 1px; }
+    .cal-wd { font-size: .70rem; padding: 0 0 1px; }
     .cal-d { min-height: 23px; }
-    .cal-d-num { font-size: .62rem; }
-    .cal-d-sub { font-size: .4rem; }
+    .cal-d-num { font-size: .70rem; }
+    .cal-d-sub { font-size: .70rem; }
     .cal-d.first-mark::after { top: 2px; left: 3px; width: 2.5px; height: 2.5px; }
+    .cal-grid.en .cal-d-sub { display: none; }
   }
 
   /* ---------- 手机横屏：时钟在左，月历在右并排 ---------- */
@@ -522,11 +533,16 @@
     .cal-title { font-size: .78rem; }
     .cal-nav { gap: 4px; }
     .cal-nav button { width: 20px; height: 20px; font-size: .74rem; border-radius: 6px; }
-    .cal-wd { font-size: .52rem; padding: 0 0 1px; }
+    .cal-wd { font-size: .70rem; padding: 0 0 1px; }
     .cal-d { min-height: 21px; border-radius: 6px; gap: 0; }
-    .cal-d-num { font-size: .62rem; }
-    .cal-d-sub { font-size: .42rem; min-height: .7em; }
+    .cal-d-num { font-size: .70rem; }
+    .cal-d-sub { font-size: .70rem; min-height: .7em; }
     .cal-d.first-mark::after { top: 2px; left: 3px; width: 2.5px; height: 2.5px; }
+    /* 英文节气名（"Beginning of Winter"）在窄格里放不下 ——
+       11px 下要换 5~6 行，格子被撑到 80px，整个日历比屏幕还高。
+       窄屏下直接不显示副文，节气信息仍在 title 提示里；
+       中文「初四」「立春」只有 2 个字，保留。 */
+    .cal-grid.en .cal-d-sub { display: none; }
   }
 
   /* ---------- 顶部按钮 ---------- */
@@ -780,7 +796,7 @@
     background: var(--brand);
     color: var(--on-brand, #fff);
     font-family: inherit;
-    font-size: .68rem;
+    font-size: .72rem;
     font-weight: 700;
     padding: 4px 10px;
     cursor: pointer;
@@ -813,7 +829,7 @@
   }
   html[data-theme="sunset"]{
     --bg1:#fdf8f3; --bg2:#f8eade; --panel:#ffffff; --line:rgba(43,28,21,.12);
-    --text:#2b1c15; --muted:#8e7668; --brand:#bf5b1b; --brand-soft:rgba(191,91,27,.13);
+    --text:#2b1c15; --muted:#8e7668; --brand:#b9581b; --brand-soft:rgba(191,91,27,.13);
     --glass:rgba(43,28,21,.05); --scrim:rgba(253,248,243,.9);
     --glow1:rgba(191,91,27,.08); --glow2:rgba(233,147,66,.05); --logo-glow:rgba(191,91,27,.3);
     --on-brand:#fff;
@@ -1177,6 +1193,9 @@
       calTitle.textContent = isEnglish() ? (MONTH_EN[m] + ' ' + y) : (y + '年' + (m + 1) + '月');
     }
     if (!calGrid) return;
+    /* 英文模式下给日历加 .en：英文节气名（"Beginning of Winter"）太长，
+       窄屏格子里换行会把整个日历撑出屏幕，CSS 里按 .en 隐藏副文。 */
+    calGrid.classList.toggle('en', isEnglish());
     // 只清理日期格子，保留周一~周日的表头
     Array.prototype.slice.call(calGrid.querySelectorAll('.cal-d')).forEach(function (el) {
       el.parentNode.removeChild(el);

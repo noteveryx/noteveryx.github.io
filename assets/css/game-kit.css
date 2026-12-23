@@ -144,10 +144,12 @@ body.gk-page > canvas {
   min-width: 52px;
 }
 .gk-lb {
-  font-size: 10px;
+  /* 10px 太小：高分屏上几乎糊成一片。提到 11px，
+     同时把白字透明度从 .58 提到 .66（深底上 5.7:1 → 7.3:1）。 */
+  font-size: 11px;
   letter-spacing: .12em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, .58);
+  color: rgba(255, 255, 255, .66);
   line-height: 1.2;
 }
 .gk-val {
@@ -239,7 +241,11 @@ body.gk-page > canvas {
   padding: 12px 18px;
   border: none;
   border-radius: 13px;
-  background: linear-gradient(135deg, var(--gk-accent, #635bff), var(--gk-accent2, #4a3fd8));
+  /* 白字底色用 --gk-on / --gk-on2（主色压深版）。
+     原来的 --gk-accent / --gk-accent2 里有几个色值当底时白字不足 4.5:1
+     （青瓷 2.96、stone 3.38），渐变中间那段尤其看不清。
+     阴影仍用亮的主色 —— 阴影是氛围，不承载文字。 */
+  background: linear-gradient(135deg, var(--gk-on, #635bff), var(--gk-on2, #4a3fd8));
   color: #fff;
   font-family: inherit;
   font-size: .95rem;
@@ -310,7 +316,8 @@ body.gk-has-dpad .tip {
   /* 按钮从 34px 提到 44px：34px 只有推荐触控目标（44×44）的 77%，
      2048 / 贪吃蛇这类需要连续快速点按的游戏容易按空。 */
   .gk-dpad { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); }
-  .gk-label { font-size: 10px; letter-spacing: .22em; }
+  /* 10px 在高分屏上几乎糊成一片，提到 11px。 */
+  .gk-label { font-size: 11px; letter-spacing: .22em; }
 
   /* 提示条在窄屏必须允许换行：各游戏页的 .tip 都是 white-space:nowrap，
      最长的 2048 / 贪吃蛇有 36 字符（约 300px@10px），在 320px 屏上会左右溢出屏幕。

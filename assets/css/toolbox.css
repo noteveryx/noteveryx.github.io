@@ -319,7 +319,11 @@
   max-height: 420px;
   overflow: auto;
 }
-.tb-out:empty::before { content: attr(data-empty); color: var(--muted); opacity: .7; }
+/* 空态占位文案。
+   原来用 opacity:.7 做弱化，但 opacity 会把实际对比度一起拉低：
+   --muted 压到 4.8:1 后再乘 .7，实际只剩 ~3.0:1，读不清。
+   弱化改由字号与字重承担（.tb-hint 已经是 11.5px），颜色不再打折。 */
+.tb-out:empty::before { content: attr(data-empty); color: var(--muted); }
 
 .tb-hint { font-size: 11.5px; color: var(--muted); line-height: 1.6; margin: 0; }
 .tb-hint b { color: var(--text); font-weight: 700; }
@@ -524,6 +528,23 @@
   .tb-pal-grid { grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 8px; }
   .tb-pal-chip { height: 48px; border-radius: 10px; }
   .tb-pal-hex { font-size: 10.5px; }
+}
+
+/* ==========================================================
+   触屏：输入控件字号 ≥ 16px（不限视口宽度）
+   ----------------------------------------------------------
+   iOS Safari 聚焦字号 < 16px 的输入框会自动放大整页，
+   页面被撑大、滚动位置跳走 —— 移动端最常见的「样式炸了」。
+
+   上面那条规则挂在 max-width:640px 上，只覆盖竖屏手机。
+   手机横屏（844×390）、iPad（768×1024）都超过这个宽度，
+   聚焦时一样会整页放大 —— 这里改用「指针类型」判定：
+   只要是触屏就一律 16px，与视口宽窄无关。
+   ========================================================== */
+@media (hover:none) and (pointer:coarse) {
+  .tb-ta, .tb-in, .tb-sel { font-size: 16px; }
+  .tb-ta.mono, .tb-in.mono { font-size: 16px; }
+  .tb-page input[type="range"] { font-size: 16px; }
 }
 
 /* 超窄屏（iPhone SE / 老安卓）：两列网格挤成一行 */

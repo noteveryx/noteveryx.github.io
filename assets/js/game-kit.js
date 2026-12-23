@@ -89,8 +89,18 @@
      配色派生：由主色生成一整套语义色
      ========================================================== */
   function hex2rgb(hex) {
-    if (PK.hex2rgb) return PK.hex2rgb(hex);
-    var s = String(hex || '').replace('#', '');
+    /* PK.hex2rgb 只认 #rrggbb（也认 3 位缩写），但 pal.at() 返回的是
+       rgb(r,g,b) 字符串 —— readableOn() 拿到这种字符串时解析失败、
+       原样返回，压深整个失效：--gk-on2 从未被压深，白字压按钮底
+       只剩 3.0:1（flappy / snake）。所以这里先试 PK，再补 rgb() 解析。 */
+    var str = String(hex || '').trim();
+    if (PK.hex2rgb) {
+      var pk = PK.hex2rgb(str);
+      if (pk) return pk;
+    }
+    var m = str.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
+    if (m) return { r: parseFloat(m[1]), g: parseFloat(m[2]), b: parseFloat(m[3]) };
+    var s = str.replace('#', '');
     if (s.length === 3) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
     if (!/^[0-9a-f]{6}$/i.test(s)) return null;
     var n = parseInt(s, 16);
@@ -131,6 +141,36 @@
   }
 
   function rgbStr(c) { return 'rgb(' + c.r + ',' + c.g + ',' + c.b + ')'; }
+
+  /* ==========================================================
+     readableOn —— 把主色压到「白字可读」的亮度
+     ----------------------------------------------------------
+     WCAG AA 要求正文级文字与底色的对比度 ≥4.5:1。
+     游戏主色（滑块的 #06b6d4、青瓷的 #2aa79b）当实色底时白字只有
+     2.4~3.0:1，选中的难度按钮几乎看不清写的是哪一档。
+
+     做法：等比压暗（RGB 同比例缩放），保持色相与饱和度关系不变，
+     只降亮度，直到白字达到 4.6:1。视觉上仍是同一个主色，
+     只是深了一档，叠在深色画布上反而更实。
+     ========================================================== */
+  function readableOn(hex) {
+    var c = hex2rgb(hex);
+    if (!c) return hex;
+    var lum = function (r, g, b) {
+      var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    var wr = lum(255, 255, 255);
+    for (var k = 1000; k >= 50; k--) {
+      var s = k / 1000;
+      var l = lum(c.r * s, c.g * s, c.b * s);
+      var ratio = (wr + 0.05) / (l + 0.05);
+      if (ratio >= 4.6) {
+        return 'rgb(' + Math.round(c.r * s) + ',' + Math.round(c.g * s) + ',' + Math.round(c.b * s) + ')';
+      }
+    }
+    return hex;
+  }
 
   function derive(hex) {
     var c = hex2rgb(hex) || { r: 124, g: 196, b: 255 };
@@ -403,6 +443,12 @@
       var root = document.documentElement;
       root.style.setProperty('--gk-accent', hex);
       root.style.setProperty('--gk-accent2', pal.at(0, 0.04, -0.12));
+      /* --gk-on / --gk-on2：「白字 + 实色底」专用的可读底色。
+         主色当底时白字常常不达标（青瓷 #2aa79b 只有 2.96:1、
+         滑块 #06b6d4 只有 2.43:1），这里按同一色相等比压暗到
+         白字 ≥4.6:1，色相不变、只降亮度，观感仍是原来的主色。 */
+      root.style.setProperty('--gk-on', readableOn(hex));
+      root.style.setProperty('--gk-on2', readableOn(pal.at(0, 0.04, -0.12)));
       if (opts.onColor) opts.onColor(pal);
     };
     api.sound = function (name) { if (soundOn) playTone(name); };

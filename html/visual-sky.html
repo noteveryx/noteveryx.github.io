@@ -50,6 +50,9 @@
     left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));
     font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:rgba(255,255,255,.55);
     pointer-events:none;user-select:none;
+    /* 文字叠在动态画布上，背景随时会变成浅色（正午的天空、飘过去的云）。
+       一层暗投影把字「压」住，任何底色下都读得清。 */
+    text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 12px rgba(0,0,0,.35);
   }
   .label b{font-weight:600;letter-spacing:.14em;color:rgba(255,255,255,.9);}
   /* dock-kit 会把 .ui.clock 强制拉到 right:18px（和右侧圆钮同一竖线），
@@ -61,7 +64,10 @@
   #clock{ right:calc(84px + env(safe-area-inset-right)) !important; }
   .clock .t{font-size:30px;font-weight:200;letter-spacing:.02em;line-height:1;
     text-shadow:0 2px 18px rgba(0,0,0,.3);}
-  .clock .d{font-size:12px;opacity:.72;margin-top:5px;letter-spacing:.06em;}
+  .clock .d{font-size:12px;opacity:.72;margin-top:5px;letter-spacing:.06em;
+    /* 时间与日期叠在动态天空上，正午时背景接近纯白 ——
+       跟 .label 一样加一层暗投影，任何天色下都读得清。 */
+    text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 12px rgba(0,0,0,.35);}
 </style>
   <script src="../assets/js/nav-kit.js" defer></script>
   <script src="../assets/js/fs-kit.js" defer></script>
@@ -70,7 +76,7 @@
   <link rel="stylesheet" href="../assets/css/tools-slot.css">
 </head>
 <body>
-<canvas id="cv"></canvas>
+<canvas id="cv" role="img" aria-label="实时天光动画画面"></canvas>
 
 <a class="ui back" href="../x.html" title="返回" aria-label="返回">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>

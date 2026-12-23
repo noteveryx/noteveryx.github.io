@@ -80,7 +80,9 @@
   .toolbar{display:flex;gap:10px;margin:12px 0 8px;}
   .btn-all{
     flex:1 1 auto;min-width:0;border:none;border-radius:12px;
-    background:linear-gradient(135deg,var(--accent),var(--accent-hi-2) 60%,var(--accent2));
+    /* 渐变末端用 --accent-deep：原来的 --accent-hi-2 / --accent2 太浅，
+       白字压上去只有 3.26:1，看不清按钮上写的是哪句话。 */
+    background:linear-gradient(135deg,var(--accent),var(--accent-deep));
     color:var(--on-accent,#fff);font-size:15px;font-weight:700;padding:13px 14px;cursor:pointer;
     box-shadow:var(--accent-shadow);transition:transform .12s ease,filter .12s ease;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit;
@@ -208,7 +210,8 @@
   .contact-id:active{opacity:.6;}
   .contact-copy{
     flex:0 0 auto;border:none;border-radius:999px;
-    background:linear-gradient(135deg,var(--accent),var(--accent-hi));
+    /* 末端同样换成 --accent-deep：--accent-hi 压白字只有 4.36:1，差一点。 */
+    background:linear-gradient(135deg,var(--accent),var(--accent-deep));
     color:var(--on-accent,#fff);font-size:12px;font-weight:700;font-family:inherit;
     padding:5px 12px;cursor:pointer;white-space:nowrap;
     transition:transform .12s ease,filter .12s ease;
@@ -323,7 +326,7 @@
       </span>
     </div>
     <div class="exp-list" id="expList"></div>
-    <div class="exp-prev" id="expPrev"><canvas id="expCanvas"></canvas></div>
+    <div class="exp-prev" id="expPrev"><canvas id="expCanvas" role="img" aria-label="句子海报画布"></canvas></div>
     <div class="exp-actions">
       <button class="btn-all" id="expDownload" type="button">下载 PNG（合成一张）</button>
       <button class="btn-ghost" id="expEach" type="button">逐句单独存</button>

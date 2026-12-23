@@ -102,7 +102,9 @@
     var canvas = el('canvas', {
       // qrcode.js 会写死 canvas.style.height，容器比它窄时
       // 宽度被 max-width 压扁、高度不变 → 二维码纵向拉伸变形
-      style: 'max-width:100%;height:auto!important;display:block;border-radius:8px'
+      style: 'max-width:100%;height:auto!important;display:block;border-radius:8px',
+      role: 'img',
+      'aria-label': '二维码预览'
     });
     box.appendChild(canvas);
     prevCard.appendChild(box);

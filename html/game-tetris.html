@@ -46,7 +46,7 @@
     font-size:11px;letter-spacing:.06em;color:rgba(255,255,255,.58);
     pointer-events:none;user-select:none;white-space:nowrap;
   }
-  @media (max-width:420px){ .tip{font-size:10px;letter-spacing:0;} }
+  @media (max-width:420px){ .tip{font-size:11px;letter-spacing:0;} }
 
   /* 底部被控制条占了，左下角标题让位 */
   .gk-label{display:none;}
@@ -59,7 +59,7 @@
   <link rel="stylesheet" href="../assets/css/tools-slot.css">
 </head>
 <body>
-<canvas id="cv"></canvas>
+<canvas id="cv" role="img" aria-label="俄罗斯方块方块区"></canvas>
 
 <div class="ctrls" id="ctrls">
   <button type="button" data-act="left" aria-label="左移">◀</button>

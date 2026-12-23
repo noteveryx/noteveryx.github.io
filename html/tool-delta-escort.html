@@ -25,6 +25,15 @@
   --bg:#070A08;
   --surface:#0D1411;
   --surface-2:#121A16;
+  /* 共享 kit（fs-kit / translate-kit / dock-kit）的主题版圆钮用
+     var(--card) / var(--panel) 取表面色，兜底值是纯白 #fff。
+     本页五套自定义主题只定义了 --surface / --surface-2，
+     kit 取不到就兜成白底 —— 深色主题（荧光战术/黑曜/琥珀）下
+     就成了「白底 + 近白图标」，全屏图标直接看不见。
+     这里把本页的表面色映射成 kit 认识的变量名；
+     CSS 变量在计算期解析，切主题时 --card 会自动跟着 --surface 走。 */
+  --card:var(--surface);
+  --panel:var(--surface-2);
   --line:rgba(184,255,60,.14);
   --line-soft:rgba(232,239,230,.08);
   --line-2:rgba(232,239,230,.16);
@@ -34,7 +43,10 @@
   --on-acid:#08110A;
   --text:#E8EFE6;
   --muted:#8B9B8D;
-  --muted-2:#74836F;
+  /* muted-2 原值 #74836F 在 --surface-2 (#121A16) 上只有 4.40:1，
+     提亮到 #788773：bg / surface / surface-2 以及英雄光晕叠出来的
+     最亮底色（#151E0C）上都能到 4.5:1 以上。 */
+  --muted-2:#788773;
   --glass:rgba(7,10,8,.72);
   --glass-solid:rgba(7,10,8,.92);
   --chip-bg:rgba(7,10,8,.6);
@@ -131,7 +143,8 @@ html[data-theme="editorial"]{
   --on-acid:#FFFFFF;
   --text:#111111;
   --muted:#55534E;
-  --muted-2:#75726B;
+  /* 同上：#737069 在 --surface-2 (#EFEDE6) 上只有 4.22:1 → #6e6b65。 */
+  --muted-2:#6e6b65;
   --glass:rgba(246,245,241,.82);
   --glass-solid:rgba(246,245,241,.95);
   --chip-bg:rgba(255,255,255,.8);
@@ -175,7 +188,8 @@ html[data-theme="mint"]{
   --on-acid:#FFFFFF;
   --text:#173029;
   --muted:#5E7B73;
-  --muted-2:#7B958E;
+  /* #60746f 在 --surface-2 (#F2F1EA) 上只有 4.39:1 → #5e726d。 */
+  --muted-2:#5e726d;
   --glass:rgba(245,244,239,.8);
   --glass-solid:rgba(245,244,239,.94);
   --chip-bg:rgba(255,255,255,.78);
@@ -289,8 +303,9 @@ header.solid{border-bottom-color:var(--line);background:var(--glass-solid)}
 .brand{display:flex;align-items:center;gap:11px;text-decoration:none;color:var(--text)}
 .brand svg{width:26px;height:26px;flex:none}
 .brand b{font-size:15px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
-.brand span{font-family:var(--mono);font-size:10px;color:var(--acid);letter-spacing:.18em;border:1px solid var(--line);padding:2px 7px;border-radius:3px}
-.navlinks{display:flex;gap:4px;align-items:center}
+.brand span{font-family:var(--mono);font-size:11px;color:var(--acid);letter-spacing:.18em;border:1px solid var(--line);padding:2px 7px;border-radius:3px}
+/* 导航项间距 4px → 8px：相邻两项挨得太近，手机上容易点错。 */
+.navlinks{display:flex;gap:8px;align-items:center}
 .navlinks a{
   color:var(--muted);text-decoration:none;font-size:13.5px;padding:7px 13px;border-radius:var(--r-sm);
   transition:color .18s,background .18s;white-space:nowrap;
@@ -331,7 +346,7 @@ header.solid{border-bottom-color:var(--line);background:var(--glass-solid)}
 }
 .theme-panel[hidden]{display:none}
 @keyframes tpIn{from{opacity:0;transform:translateY(-6px) scale(.97)}to{opacity:1;transform:none}}
-.theme-panel-title{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--muted-2);padding:6px 10px 8px}
+.theme-panel-title{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--muted-2);padding:6px 10px 8px}
 .theme-item{
   width:100%;display:flex;align-items:center;gap:10px;padding:9px 10px;
   border:0;border-radius:var(--r-sm);background:transparent;color:var(--muted);
@@ -346,13 +361,16 @@ header.solid{border-bottom-color:var(--line);background:var(--glass-solid)}
 .theme-item[aria-checked="true"] .theme-item-check{opacity:1}
 
 /* ---------- 移动端底部快捷导航 ---------- */
+/* 原来 ul 的 gap 只有 2px，5 个锚点（价格/计时/权益/店铺/联系）紧挨着，
+   手指落在中间就可能点错项。提到 8px：每项宽度仍 ≥70px，
+   相邻间距越过 6px 的误触安全线。 */
 .mtab{
   display:none;position:fixed;left:0;right:0;bottom:0;z-index:60;
   background:var(--glass-solid);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
   border-top:1px solid var(--line-soft);
   padding:6px 4px calc(6px + env(safe-area-inset-bottom));
 }
-.mtab ul{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;max-width:620px;margin:0 auto;list-style:none;padding:0}
+.mtab ul{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:620px;margin:0 auto;list-style:none;padding:0}
 .mtab li{list-style:none;margin:0;padding:0}
 .mtab a{
   display:flex;flex-direction:column;align-items:center;gap:3px;
@@ -424,7 +442,7 @@ h1 .hl::after{
   padding:26px;position:relative;overflow:hidden;
 }
 .panel::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--acid),transparent);opacity:.55}
-.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--muted-2);text-transform:uppercase}
+.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--muted-2);text-transform:uppercase}
 .panel-head b{color:var(--acid);font-weight:500}
 
 /* 双端入口 */
@@ -434,7 +452,7 @@ h1 .hl::after{
   padding:15px 14px;transition:border-color .22s,transform .22s,background .22s;
 }
 .duo-card:hover{border-color:var(--acid-line);transform:translateY(-2px)}
-.duo-card .d-tag{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:var(--muted-2);text-transform:uppercase;margin-bottom:9px}
+.duo-card .d-tag{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:var(--muted-2);text-transform:uppercase;margin-bottom:9px}
 .d-price{font-family:var(--mono);font-size:26px;font-weight:600;color:var(--acid);letter-spacing:-.02em;line-height:1.1}
 .d-price small{font-size:11.5px;color:var(--muted-2);font-weight:400;margin-left:4px;letter-spacing:.04em}
 .duo-card p{font-size:11.5px;color:var(--muted-2);line-height:1.62;margin-top:8px}
@@ -445,7 +463,7 @@ h1 .hl::after{
 .panel-div{height:1px;background:var(--line-soft);margin:20px 0 18px}
 .p-kv{margin-bottom:14px}
 .p-kv:last-child{margin-bottom:0}
-.p-kv>span{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--muted-2);text-transform:uppercase;margin-bottom:9px}
+.p-kv>span{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--muted-2);text-transform:uppercase;margin-bottom:9px}
 .trow{display:flex;flex-wrap:wrap;gap:6px}
 .trow b{
   font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.02em;
@@ -485,7 +503,7 @@ p,li{text-wrap:pretty}
 }
 .pc-card:hover{border-color:var(--acid-line);transform:translateY(-3px)}
 .pc-card .pc-tag{
-  position:absolute;top:-9px;left:20px;font-family:var(--mono);font-size:10px;letter-spacing:.12em;
+  position:absolute;top:-9px;left:20px;font-family:var(--mono);font-size:11px;letter-spacing:.12em;
   text-transform:uppercase;color:var(--on-acid);background:var(--acid);padding:2px 8px;border-radius:var(--r-sm);
 }
 .pc-card.rec{border-color:var(--acid-line);box-shadow:0 0 0 1px var(--acid-line),var(--card-shadow)}
@@ -509,7 +527,7 @@ p,li{text-wrap:pretty}
 .h-price{font-family:var(--mono);font-size:28px;font-weight:600;color:var(--acid);letter-spacing:-.02em;line-height:1.1}
 .h-price small{font-size:12px;color:var(--muted-2);font-weight:400;margin-left:4px}
 .h-std{margin-top:12px;padding-top:11px;border-top:1px solid var(--line-soft);font-size:12px;color:var(--muted);line-height:1.6}
-.h-std b{display:block;font-size:10.5px;letter-spacing:.1em;color:var(--muted-2);font-weight:500;margin-bottom:4px;text-transform:uppercase}
+.h-std b{display:block;font-size:11px;letter-spacing:.1em;color:var(--muted-2);font-weight:500;margin-bottom:4px;text-transform:uppercase}
 .hour-note{
   margin-top:20px;font-size:12.8px;color:var(--muted-2);line-height:1.9;
   border-left:2px solid var(--acid-line);padding-left:15px;
@@ -524,7 +542,7 @@ p,li{text-wrap:pretty}
 .right-item:hover{background:var(--surface-2)}
 .right-item h4{font-size:14.5px;font-weight:650;margin-bottom:7px;display:flex;align-items:center;gap:10px;letter-spacing:-.01em}
 .right-item h4 .rn{
-  font-family:var(--num-font);font-size:10.5px;color:var(--acid);border:1px solid var(--line);
+  font-family:var(--num-font);font-size:11px;color:var(--acid);border:1px solid var(--line);
   padding:1px 6px;border-radius:var(--r-sm);letter-spacing:.08em;font-weight:400;flex:none;
 }
 .right-item p{font-size:13.2px;color:var(--muted);line-height:1.76}
@@ -584,13 +602,13 @@ p,li{text-wrap:pretty}
 }
 .shop-id{display:flex;flex-direction:column;gap:4px;min-width:0}
 .shop-id b{font-size:15.5px;line-height:1.3}
-.shop-id span{font-family:var(--mono);font-size:10.5px;color:var(--muted-2);letter-spacing:.05em;line-height:1.5}
+.shop-id span{font-family:var(--mono);font-size:11px;color:var(--muted-2);letter-spacing:.05em;line-height:1.5}
 .shop-stats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1px;margin-bottom:14px;background:var(--line-soft);border:1px solid var(--line-soft);border-radius:var(--r-sm);overflow:hidden}
 .shop-stats div{background:var(--surface);padding:11px 14px}
 .shop-stats b{display:block;font-family:var(--mono);font-size:17px;line-height:1.35;color:var(--acid);font-weight:600}
-.shop-stats span{font-size:10.5px;color:var(--muted-2);letter-spacing:.08em}
+.shop-stats span{font-size:11px;color:var(--muted-2);letter-spacing:.08em}
 .kouling{background:var(--chip-bg);border:1px solid var(--line);border-radius:var(--r);padding:18px}
-.kouling-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--muted-2);text-transform:uppercase;margin-bottom:12px}
+.kouling-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;letter-spacing:.16em;color:var(--muted-2);text-transform:uppercase;margin-bottom:12px}
 .kouling-head b{color:var(--acid);font-weight:500;letter-spacing:.08em}
 .kouling-text{
   display:block;font-family:var(--mono);font-size:11.5px;line-height:1.8;color:var(--muted);
@@ -620,7 +638,7 @@ p,li{text-wrap:pretty}
 }
 .g-item:hover{border-color:var(--acid-line);background:var(--acid-ghost);transform:translateY(-2px)}
 .g-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:11px}
-.g-badge{font-family:var(--mono);font-size:10px;letter-spacing:.08em;font-weight:600;color:var(--on-acid);background:var(--acid);padding:2px 7px;border-radius:var(--r-sm)}
+.g-badge{font-family:var(--mono);font-size:11px;letter-spacing:.08em;font-weight:600;color:var(--on-acid);background:var(--acid);padding:2px 7px;border-radius:var(--r-sm)}
 .g-top em{font-style:normal;font-family:var(--mono);font-size:11px;color:var(--muted-2)}
 .g-item h4{font-size:14px;font-weight:600;line-height:1.5;margin-bottom:10px}
 .g-price{font-family:var(--mono);font-size:20px;line-height:1.2;color:var(--acid);font-weight:600}
@@ -652,7 +670,7 @@ p,li{text-wrap:pretty}
 .chip.done{border-color:var(--acid-line);background:var(--acid-ghost)}
 .chip .copy{
   margin-left:2px;background:none;border:1px solid var(--line);color:var(--muted);
-  font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;padding:2px 7px;
+  font-family:var(--mono);font-size:11px;letter-spacing:.06em;padding:2px 7px;
   border-radius:var(--r-sm);cursor:pointer;transition:color .18s,border-color .18s,background .18s;
 }
 .chip .copy:hover{color:var(--acid);border-color:var(--acid-line);background:var(--acid-ghost)}
@@ -690,7 +708,7 @@ p,li{text-wrap:pretty}
 .gate-box .sub{font-size:12.5px;color:var(--muted-2);margin-bottom:20px;line-height:1.65}
 .cap-wrap{display:flex;gap:12px;align-items:center;margin-bottom:14px}
 #capCanvas{width:180px;height:60px;flex:none;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);cursor:pointer}
-.cap-tip{font-family:var(--mono);font-size:10.5px;color:var(--muted-2);line-height:1.8}
+.cap-tip{font-family:var(--mono);font-size:11px;color:var(--muted-2);line-height:1.8}
 .gate-form{display:flex;gap:9px}
 .gate-form input{
   flex:1;min-width:0;background:var(--input-bg);border:1px solid var(--input-line);
@@ -826,7 +844,7 @@ html[data-theme="amber"] .h-price{color:var(--acid-2)}
   .duo{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .duo-card{padding:12px 11px}
   .d-price{font-size:21px}
-  .mtab a{font-size:10px}
+  .mtab a{font-size:11px}
 }
 /* 320px 级小屏（iPhone SE 一代等）：顶栏品牌 + 返回 + 主题 + CTA 会顶出屏幕右侧 */
 @media (max-width:360px){
@@ -1278,7 +1296,7 @@ html[data-theme="amber"] .h-price{color:var(--acid-2)}
         <span id="techWx" role="button" tabindex="0" title="点击复制微信号"
               style="color:var(--acid);font-weight:700;cursor:pointer;user-select:all;-webkit-user-select:all">not_every</span>
         <button id="techCopyBtn" type="button" title="复制微信号"
-                style="margin-left:6px;border:none;border-radius:999px;background:var(--acid);color:#0b0f10;font-family:inherit;font-size:10.5px;font-weight:700;padding:2px 9px;cursor:pointer;vertical-align:1px;transition:transform .12s ease,filter .15s ease">复制</button>
+                style="margin-left:6px;border:none;border-radius:999px;background:var(--acid);color:#0b0f10;font-family:inherit;font-size:11px;font-weight:700;padding:2px 9px;cursor:pointer;vertical-align:1px;transition:transform .12s ease,filter .15s ease">复制</button>
       </div>
     </div>
   </div>

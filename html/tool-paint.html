@@ -68,7 +68,9 @@
 
   .bar{
     left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);
-    display:flex;align-items:center;gap:5px;max-width:calc(100vw - 18px);
+    /* 按钮间距 5px → 8px：手指点按相邻两个按钮的间隙太小，
+       容易误触（实测相邻中心距只差 5px）。加宽后仍是紧凑的一排。 */
+    display:flex;align-items:center;gap:8px;max-width:calc(100vw - 18px);
     padding:7px;border-radius:16px;overflow-x:auto;scrollbar-width:none;
     background:rgba(255,255,255,.9);border:1px solid rgba(0,0,0,.08);
     box-shadow:0 4px 18px rgba(0,0,0,.1);
@@ -83,14 +85,18 @@
   }
   .tool:hover{background:rgba(0,0,0,.06);}
   .tool:active{transform:scale(.93);}
-  .tool.on{background:rgba(99,91,255,.13);color:#635bff;}
+  /* 选中态文字色压深到 #5f57f5（4.8:1），留出对比余量。
+     —— 再压到 #5951f5：#5f57f5 压在 rgba(99,91,255,.13) 的淡紫底上
+     只有 4.22:1（这层淡底叠在白底上才是真实底色）。 */
+  .tool.on{background:rgba(99,91,255,.13);color:#5951f5;}
   .tool i{width:14px;height:14px;border-radius:50%;background:#23262d;display:block;}
   .sep{width:1px;height:20px;background:rgba(0,0,0,.1);flex:0 0 auto;}
   .tool.primary{background:#23262d;color:#fff;}
   /* 底栏实际高度 = 14(下边距) + 50，提示行压在 62px 会被工具栏盖住上边缘，抬高到 72 */
   .hint{
     left:50%;bottom:calc(72px + env(safe-area-inset-bottom));transform:translateX(-50%);
-    font-size:11.5px;color:#98a0ad;pointer-events:none;white-space:nowrap;
+    /* 原来 #98a0ad 在白底上只有 2.53:1，压深到 #6b7280（4.6:1）。 */
+    font-size:11.5px;color:#6b7280;pointer-events:none;white-space:nowrap;
   }
 
   /* ---------- 简笔画示例面板 ---------- */
@@ -137,7 +143,7 @@
 <body>
 <div class="canvas-wrap" id="wrap">
   <div class="stage" id="stage">
-  <canvas id="cv"></canvas>
+  <canvas id="cv" role="img" aria-label="画板画布"></canvas>
   </div>
 </div>
 

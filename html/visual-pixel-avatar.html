@@ -78,6 +78,9 @@
   }
   /* 手机端输入框字号 ≥16px，防 iOS Safari 聚焦自动放大整页 */
   @media (max-width:640px){ .field{font-size:16px;} }
+  /* 触屏按指针类型判定：手机横屏（844×390）、iPad（768px）都超过 640px，
+     只挂宽度断点那些设备聚焦时照样会整页放大。 */
+  @media (hover:none) and (pointer:coarse){ .field{font-size:16px;} }
 </style>
   <script src="../assets/js/nav-kit.js" defer></script>
   <script src="../assets/js/fs-kit.js" defer></script>
@@ -103,7 +106,7 @@
   <div class="grid">
     <div class="card">
       <h2>预览</h2>
-      <canvas class="preview" id="avatar" width="512" height="512"></canvas>
+      <canvas class="preview" id="avatar" width="512" height="512" role="img" aria-label="像素头像预览"></canvas>
       <input class="field" id="nameInput" type="text" maxlength="16" placeholder="输入名字，例如 not_every" value="not_every">
       <div class="row">
         <button class="btn primary" id="regenBtn" type="button">换个样子</button>
@@ -241,11 +244,23 @@
         var m = document.createElement('canvas');
         m.width = 64; m.height = 64;
         m.style.cursor = 'pointer';
+        // 这6 张缩略图是可点击的（点了就套用该种子），
+        // 按按钮语义暴露给辅助技术，并补上键盘可达性
+        m.setAttribute('role', 'button');
+        m.setAttribute('tabindex', '0');
+        m.setAttribute('aria-label', '种子 ' + (i + 1) + ' 的头像缩略图，点击套用');
         miniEl.appendChild(m);
         (function (c, s) {
-          c.addEventListener('click', function () {
+          function pick() {
             seed = s;
             refresh();
+          }
+          c.addEventListener('click', pick);
+          c.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+              e.preventDefault();
+              pick();
+            }
           });
         })(m, i + 1);
         miniCanvases.push(m);

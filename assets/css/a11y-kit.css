@@ -1,0 +1,95 @@
+/* ==========================================================
+   a11y-kit —— 全站公共无障碍样式
+   ----------------------------------------------------------
+   由 tools-slot.css @import 引入（45 个 html/ 独立页 + x.html 都引了
+   tools-slot.css），所以一处改动全站生效。
+
+   覆盖三件事：
+   1. 键盘焦点可见性（焦点环）
+   2. 减动效偏好（prefers-reduced-motion）
+   3. 触控目标最小尺寸（只给明确偏小的控件加下限）
+
+   ⚠ 为什么放这里而不是新开一个 <link>：
+      45 个页面逐个加 <link rel="stylesheet" href="../assets/css/a11y-kit.css">
+      等于 45 处改动，新页容易漏。tools-slot.css 已经是全站必挂的静态样式，
+      @import 一次即可，页面本身零改动。
+
+   ⚠ 设计原则：不改布局。
+      早期版本想用 button::after 透明扩边把点击区撑到 44px，
+      但 position:relative 会改变按钮的定位基准（很多按钮是 absolute
+      定位或 flex 子项），会连带搞乱整页布局 —— 已废弃该方案。
+      现在只做「纯样式、零布局影响」的改动。
+   ========================================================== */
+
+/* ---------- 1. 键盘焦点可见性 ----------
+   BUILD.md 已约定：用了 outline:none 的必须补焦点环。
+   这里给全站兜底。各页自带的 :focus-visible 规则写在页面 <style> 里
+   （加载晚于本文件），会覆盖本兜底；没写规则的页面由本兜底接手。 */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible,
+summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+/* 深色画布页（游戏 / 视觉页）当前色是白字，焦点环跟随即可。
+   canvas 本身不接收焦点，但个别页面给它加了 tabindex。 */
+canvas:focus-visible { outline: 2px solid rgba(120, 200, 255, .9); outline-offset: -2px; }
+
+/* ---------- 2. 减动效 ----------
+   系统设置「减少动态效果」时，页面里的入场动画、悬浮抬升、
+   平移都应关掉。视觉页的 canvas 动画由 JS 控制，CSS 只能压住
+   DOM 层的过渡；这里把时长压到接近 0，保证「动效关掉后不晃眼」。 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 3. 触控目标最小尺寸 ----------
+   iOS / Android 的推荐触控尺寸是 44×44 CSS px。
+   按钮太小是「点了没反应」的主要来源。
+
+   只给「视觉上明显偏小、且没有自定义尺寸规范」的控件加下限。
+   不动 .tk-chip / .chip / .tool / .tb-btn 等有既定视觉规范的类
+   （那些在各自页面里已单独处理过，强行加高会撑破布局）。 */
+@media (hover: none) {
+  /* 圆钮（返回 / 全屏 / 主题）统一 44px */
+  .gk-back,
+  .back,
+  .back-btn,
+  .fsk-btn,
+  .tk-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  /* 纯文字型按钮：靠 padding 撑出 44px 点击区 */
+  .contact-copy,
+  .tech-copy,
+  .ch-back {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* ---------- 4. 减少误触：方向键手柄相邻间距 ----------
+   .gk-dpad 相邻间距 4px，手指按下时容易连带触发相邻方向。
+   提到 6px，视觉几乎不变，误触概率明显下降。
+   手柄整体尺寸随之 +4px，仍在安全区内（见 game-kit.css 的 ≤420px 规则）。 */
+.gk-dpad { gap: 6px; }
+
+/* ---------- 5. 触摸设备禁用过淡的 idle 淡出 ----------
+   部分页面在触屏上仍会把 UI 淡到 .14，几乎点不准。
+   这里统一兜底为完全不透明（不覆盖页面自身更高的透明度设定）。 */
+@media (hover: none) and (pointer: coarse) {
+  body.idle .ui,
+  body.idle .ui:hover,
+  body.idle .ui:focus-within { opacity: 1; }
+}

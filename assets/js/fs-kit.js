@@ -67,8 +67,11 @@
        深色氛围屏加载它之后按钮会变成白底白字。 */
     '.fsk-btn.fsk-themed{',
     'border-color:var(--line,rgba(0,0,0,.08));',
-    /* 卡片色兜底要带 --panel：tool-standby 用的是 --panel，不是 --card */
-    'background:var(--card,var(--panel,#fff));',
+    /* 卡片色兜底要带 --panel：tool-standby 用的是 --panel，不是 --card；
+       再带 --surface：自定义主题的页面（如 tool-delta-escort 的五套主题）
+       用的是 --surface / --surface-2，都不定义时兜底成纯白 #fff，
+       深色主题下会变成「白底 + 近白图标」，图标直接隐形。 */
+    'background:var(--card,var(--panel,var(--surface,#fff)));',
     'color:var(--text-2,var(--text,var(--muted,#3d5049)));',
     'box-shadow:var(--shadow,0 2px 10px rgba(0,0,0,.12));',
     '}',

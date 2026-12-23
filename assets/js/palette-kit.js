@@ -262,6 +262,9 @@
     svWrap.className = 'pk-sv-wrap';
     var sv = document.createElement('canvas');
     sv.className = 'pk-sv';
+    /* 画布内容对读屏软件是不可见的，给个语义标签 */
+    sv.setAttribute('role', 'img');
+    sv.setAttribute('aria-label', '当前选中颜色的明度与饱和度预览');
     var dot = document.createElement('span');
     dot.className = 'pk-dot';
     svWrap.appendChild(sv);
@@ -311,6 +314,8 @@
     wheelWrap.className = 'pk-wheel-wrap';
     var wheel = document.createElement('canvas');
     wheel.className = 'pk-wheel';
+    wheel.setAttribute('role', 'img');
+    wheel.setAttribute('aria-label', '色相环，点击选取颜色');
     var ringDot = document.createElement('span');
     ringDot.className = 'pk-wheel-dot pk-ring-dot';
     ringDot.hidden = true;

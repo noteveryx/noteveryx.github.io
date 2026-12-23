@@ -23,8 +23,15 @@
 <script src="../assets/js/dock-kit.js" defer></script>
 <style>
 :root{
-  --wn-tw:#1e9e6a;          /* 工具哇主色 */
-  --wn-jy:#f47c3c;          /* 菜鸟工具主色 */
+  /* 两个来源站的主色。原值 #1e9e6a / #f47c3c 在白底上当文字色只有
+     3.4:1 / 2.7:1，域名与数量读着发虚。各压深一档到 4.5:1，
+     色相不变，还是原来的绿与橙，只是更沉。 */
+  /* 工具哇 / 菜鸟工具主色。
+     这两个色同时当「来源标签」的淡底（color-mix 14%/15%）和文字色，
+     原值压上淡底只有 3.7~3.8:1，来源名看不清。
+     压深到 #177851 / #a45328：淡底上 ≥4.5:1，白字压实色也仍 ≥4.5:1。 */
+  --wn-tw:#177851;          /* 工具哇主色 */
+  --wn-jy:#a45328;          /* 菜鸟工具主色 */
   --wn-radius:14px;
 }
 *{box-sizing:border-box}
@@ -229,6 +236,12 @@ body{
   .chip{min-height:38px;padding:8px 13px;}
   .wn-search input{font-size:16px;}
   .wn-clear{width:36px;height:36px;}
+}
+/* 触屏：搜索框字号 ≥16px（不限视口宽度）。
+   上面那条 16px 规则挂在 max-width:600px 上，只覆盖竖屏手机；
+   手机横屏（844×390）、iPad（768px）聚焦时照样会整页放大。 */
+@media (hover:none) and (pointer:coarse){
+  .wn-search input{font-size:16px;}
 }
 @media (max-width:560px){
   .wn-wrap{padding:0 13px}

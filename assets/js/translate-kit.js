@@ -244,10 +244,14 @@
        浅色主题下就变成「深底 + 深字」，整块看不清。
        所以下面除了后代写法，还要给「面板自身带 .tk-t-themed」的写法
        （theme-kit 的 .tk-panel.tk-themed 就是这么干的）。 */
+    /* 表面色兜底链：--card → --panel → --surface → 白。
+       只给 --card 兜底成白是不够的：自定义主题的页面
+       （tool-delta-escort 的五套主题）用的是 --surface / --surface-2，
+       取不到 --card 就兜成白底，深色主题下变成「白底 + 近白图标」。 */
     '.tk-t-themed .tk-t-btn{border-color:var(--tk-line,var(--line,rgba(0,0,0,.1)));',
-    'background:var(--tk-bg,var(--card,var(--panel,#fff)));color:var(--tk-fg,var(--text,#1e1a2e));',
+    'background:var(--tk-bg,var(--card,var(--panel,var(--surface,#fff))));color:var(--tk-fg,var(--text,#1e1a2e));',
     'box-shadow:var(--shadow,0 2px 10px rgba(0,0,0,.12));}',
-    '.tk-t-themed .tk-t-panel{background:var(--tk-panel-bg,var(--card,var(--panel,#fff)));',
+    '.tk-t-themed .tk-t-panel{background:var(--tk-panel-bg,var(--card,var(--panel,var(--surface,#fff))));',
     'border-color:var(--tk-line,var(--line,rgba(0,0,0,.1)));',
     'box-shadow:var(--shadow,0 20px 50px -20px rgba(0,0,0,.35));}',
     '.tk-t-themed .tk-t-title{color:var(--muted,#98a0b0);}',
@@ -256,7 +260,7 @@
     '.tk-t-themed .tk-t-item.on{background:var(--ghost-active,var(--brand-soft,rgba(0,0,0,.05)));',
     'color:var(--accent,var(--brand,#1e7a4c));}',
     /* 面板自身带主题类（面板挂在 body 下，没有 .tk-t-themed 祖先） */
-    '.tk-t-panel.tk-themed{background:var(--tk-panel-bg,var(--card,var(--panel,#fff)));',
+    '.tk-t-panel.tk-themed{background:var(--tk-panel-bg,var(--card,var(--panel,var(--surface,#fff))));',
     'border-color:var(--tk-line,var(--line,rgba(0,0,0,.1)));',
     'box-shadow:var(--shadow,0 20px 50px -20px rgba(0,0,0,.35));}',
     '.tk-t-panel.tk-themed .tk-t-title{color:var(--muted,#98a0b0);}',

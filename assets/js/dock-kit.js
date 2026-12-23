@@ -118,14 +118,16 @@
     /* 有主题的页面（html[data-theme]）才跟主题走：卡片底 + 主题描边 + 强调色悬停 */
     '.dk.dk-themed .dk-toggle,.dk.dk-themed .dk-back,.dk.dk-themed .tk-btn,',
     '.dk.dk-themed .tk-t .tk-t-btn,.dk.dk-themed .fsk-btn{',
-    'background:var(--card,#fff);',
+    /* 表面色兜底链：--card → --panel → --surface → 白（见 fs-kit / translate-kit
+       同一处说明：只兜底成白的话，自定义主题的深色页面会变成白底白图标）。 */
+    'background:var(--card,var(--panel,var(--surface,#fff)));',
     'border-color:var(--line,rgba(0,0,0,.08));',
     'color:var(--text-2,var(--muted,#3d5049));',
     /* 主题版同样只留接触级浅影；页面可用 --dk-shadow:none 整体关掉 */
     'box-shadow:var(--dk-shadow,0 1px 4px rgba(0,0,0,.10));}',
     '.dk.dk-themed .dk-toggle:hover,.dk.dk-themed .dk-back:hover,.dk.dk-themed .tk-btn:hover,',
     '.dk.dk-themed .tk-t .tk-t-btn:hover,.dk.dk-themed .fsk-btn:hover{',
-    'background:var(--card,#fff);',
+    'background:var(--card,var(--panel,var(--surface,#fff)));',
     'color:var(--accent,var(--brand,#1e7a4c));',
     'border-color:var(--accent-ghost-line,rgba(0,0,0,.16));}',
     /* 画布页那几件散落在容器里的小钮（调色球 / 工具栏按钮 / 保存），
