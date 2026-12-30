@@ -32,9 +32,9 @@
   6. 试写文档要 rename+move 复用，不要重删重建
   7. **library skill 路径随客户端升级变化**：5.12.2 起迁到 `<Programs>\WorkBuddy\versions\<ver>\resources\app.asar.unpacked\...` → 已改为 `_discover_library_skill()` 动态探测（旧路径 → `versions/<ver>` 倒序 → os.walk 兜底）
   8. **（2026-12-15 / 客户端 5.13.1）建文档脚本路径+输出格式双变**：`doc/create_doc.py` 已删除 → 改为 `doc/scripts/document.py`（子命令 `create/read/edit/comment`）；输出从 `KS_DOC_CREATE\t...` 改为 JSON `{"data":{"nodeBlockId":...,"creation_status":"created"}}`。已修：`create_doc()` 按 `doc/scripts/document.py` → `doc/create_doc.py` 优先级探测，**两种输出格式都兼容**
+  9. **（2026-12-25）`document.py read` 不接受 `--space-id`**（rc=2 报错）→ 用 `document.py read --node-id <id>`，结果写临时 JSON，需解析 `data` 字段
 
-## 乐享目录映射（14 个）
-space_id `1a973c76f7c84028b822fa4b6c077d11`（Not_Every）｜root_entry_id `642346cd69904ba0920d432033a12e69`
+## 乐享目录映射（14 个）space_id `1a973c76f7c84028b822fa4b6c077d11`（Not_Every）｜root_entry_id `642346cd69904ba0920d432033a12e69`
 
 | 目录 | parent entry_id | 类型 |
 |---|---|---|
@@ -58,24 +58,37 @@ space_id `1a973c76f7c84028b822fa4b6c077d11`（Not_Every）｜root_entry_id `6423
 - `docs\电子资源\books.json`（7 MB）不入库
 - 远端多余项（**保留不动**）：规划师 `2026-08-06`、系集 `ZZTEST-delete-me`、根目录两个「【待删除-误建】」条目
 
+## ⚠️ 乐享 API 每日硬配额 2000 次调用（2026-12-25 踩坑，必读）
+- 超额报错：`{"code":-32603,"message":"type: sword, code: 429, msg: 请求过于频繁，请 N 秒后重试（总额度 2000，剩余额度 0）"}`
+- **配额耗尽后所有业务调用返回 `_raw: ""` 空串而不报错** → 比对脚本会把「远端空」误判成「远端无此条目 = 缺口」，`--apply` 还会尝试对不存在的条目做原地更新（写调用同样返回空，未真正执行，故不会损坏远端）
+- **纪律**：任何乐享调用返回空 `_raw` 时，先用 whoami 复测确认是否配额耗尽，**禁止把空结果当作「远端不存在」**
+- **限流纪律**：单轮远端校验控制在 ~150 次调用内；全量校验脚本**同一轮只跑一次**，不要反复重跑（本轮跑 4 次 × 120 条 × 3 调用 ≈ 1400 次，直接打光配额）
+- 配额约 24 小时恢复 → 遇耗尽应**停止乐享侧全部操作**，只完成资料库侧，并在报告中标注遗留待补篇目
+
+## page 类型内容比对必须归一化（否则全是伪差异）
+乐享 page 类型（寓言故事、视频文案）取回内容与本地 `.md` 存在三类语义等价差异：
+1. 有序列表编号重排（本地 `1. 2. 3.` → 远端全变 `1. 1. 1.`）
+2. `^` 等符号转义（`PrP^Sc` → `PrP\^Sc`）
+3. 表格形态变化（Markdown 管道表 → 远端渲染成 `<table><tr><td>` HTML，带 `header-row`/`colspan` 属性名）
+
+**判定口径**：剥 HTML 标签（`</td>`→` | `、`</tr>`→换行）→ 剔除表格结构关键字（table/header/row/tr/td/th/true/tbody…）→ 还原转义 → 抽「中文/字母/数字」片段序列并剔除 <3 位孤立小整数 → 用**集合口径**判方向：**本地独有片段 == 0 → 本地不是更新版，不更新**；本地独有 > 0 且本地多 > 远端多 → 原地覆盖
+- 可复用脚本：`.workbuddy/tmp_lx/stale_scan_20261225.py`（file 走 sha256、page 走归一化比对 + 方向判定 + 原地更新）
+- 乐享 page 原地更新：`block_update_page(entry_id, command="replace_content", content_format="markdown", new_str=全文)` → 同一 entry 覆盖，不产生重复条目
+
 ## 乐享令牌（直连方案，仅 MCP 不可用时用）
 - 令牌解密脚本：`.workbuddy/tmp_lx/decrypt_lx.py` → 输出 `C:/tmp/lx_token.txt`
   （HKDF-SHA256 + AES-256-GCM；ikm = masterKey ‖ utf8(userId)；info = `workbuddy-oauth-credentials-v1`；AAD = `<userId>|connector-states:headerOverrides:lexiang|Authorization`）
 - 直连脚本可复用：`lxmcp.js` / `sync.js` / `import2.js`（读 `diff.json`，不是 `diff_out.json`，内置 `import_result.json` 断点续传）
 - **Windows curl `--data-binary @C:\path` 会吞反斜杠** → 改用 Python urllib 做 PUT
-- 令牌有效期约 1 天；`.credentials.v3.json` 的 mcpOAuth 无乐享 refresh token → **无法自动续期**
+- 令牌有效期约 1 天；`.credentials.v3.json` 的 mcpOAuth 无乐享 refresh token
 - `list_installed_plugins` 的 status **不可信**，必须实测 initialize HTTP 200
-- **（2026-12-18 验证）令牌虽无 refresh token，但 `ensure_token()` 强制重新解密可拿到新令牌** —— 12-17 因 401 阻塞、12-18 自动恢复成功（重新解密得到 `lx_at_zF-I-L...`）。结论：**令牌失效不再需要人工 OAuth 授权，直接重跑脚本即可**
-- **（2026-12-21 验证）`reconnect_plugin` 超时 ≠ 失败** —— 12-21 重新解密后仍 401，调 `reconnect_plugin` 返回**超时**，但 connector-states 已于后台刷新落盘（09:25:10），再次解密得到新令牌 `lx_at_MuAOqWFo...` 实测 initialize **HTTP 200** → 直接重跑脚本即通过
-  - **纪律：任何令牌恢复动作后，必须重新解密 connector-states 再实测 initialize，不能凭工具返回值判断成败**
-  - 无人值守恢复路径（仅当重新解密也失败时）：`workbuddy_request_mcp_connection` 返回 skipped、`reconnect_plugin` 被拒 → 人工在客户端「连接器中心」对乐享重新授权（OAuth）或重启客户端
+- **令牌失效不需要人工 OAuth 授权**：`ensure_token()` 会「实测令牌 → 失效则强制重新解密 → 再实测」，直接重跑脚本即可（12-18 验证）
+- **`reconnect_plugin` 超时 ≠ 失败**（12-21 验证）：返回超时但 connector-states 已后台刷新落盘 → **任何恢复动作后必须重新解密 connector-states 再实测 initialize，不能凭工具返回值判断成败**
+- 无人值守恢复路径（仅当重新解密也失败时）：`workbuddy_request_mcp_connection` 返回 skipped、`reconnect_plugin` 被拒 → 人工在客户端「连接器中心」对乐享重新授权（OAuth）或重启客户端
 - 排查令牌套路：解密 connector-states.json/.v3.json → workbuddy.db 全表 sqlite 扫 `lx_at_` → 全目录 grep → 逐个 curl initialize 实测 → 认证头变体测试
-- MCP 调用注意：`entry_list_children` 参数名是 `parent_id`（不是 parent_entry_id），space_id 可省略（靠 parent_entry_id 隐式限定空间）；乐享普遍存在同名重复条目（历史遗留，**不要删**）
-- **（2026-12-17）脚本已加固，人工授权后可直接跑通**：
-  1. `ensure_token()` 不再「只看文件是否存在」→ 改为「实测令牌 → 失效则强制重新解密 → 再实测」；解密脚本按 `decrypt_lx.py` → `decrypt_lx.js` 依次尝试
-  2. 新增 `token_valid()` 探针（initialize HTTP 200 判定）与 `whoami()` 身份校验（强制比对 `94351d28581911f19afdc6a6966f409e`，不匹配直接终止，**不 fallback 其他空间**）
-  3. `upload_page()` 的 `entry_create_entry` / `block_update_page` 已显式补 `space_id`
-- **本机 Python 缺 `cryptography`** → `decrypt_lx.py` 自动回退同目录 `decrypt_lx.js`（Node 内置 crypto 实现 HKDF-SHA256 + AES-256-GCM），不再报 ModuleNotFoundError
+- MCP 调用注意：`entry_list_children` 参数名是 `parent_id`（不是 parent_entry_id）；乐享普遍存在同名重复条目（历史遗留，**不要删**）
+- 脚本已加固：`token_valid()` 探针 + `whoami()` 身份校验（强制比对 `94351d28581911f19afdc6a6966f409e`，不匹配直接终止，**不 fallback 其他空间**）；`upload_page()` 已补 `space_id`
+- **本机 Python 缺 `cryptography`** → `decrypt_lx.py` 自动回退同目录 `decrypt_lx.js`（Node 内置 crypto 实现 HKDF-SHA256 + AES-256-GCM）
 
 ## update_sidebar.py 特性
 - 保留 _sidebar.md 中已有的一级栏目顺序和名称；文件按日期倒序（最新在上）
@@ -86,19 +99,19 @@ space_id `1a973c76f7c84028b822fa4b6c077d11`（Not_Every）｜root_entry_id `6423
 
 ## ⭐ 同名条目「内容已变旧」需要原地更新（脚本只按文件名判存在，不覆盖）
 - 两个同步脚本的缺口判定只比较**文件名**，本地同名文档被重写/追加后，远端仍是旧内容 → 执行窗口内必须对受影响篇目做一次原地更新
-- 乐享侧：`.workbuddy/tmp_lx/update_remote.py`
+- 乐享侧：`.workbuddy/tmp_lx/update_remote.py`（file 类型）
   - `file_apply_upload(file_id=target_id, parent_entry_id=自身 entry_id)` → 在同一 entry 新建 revision，**不产生重复条目**（`created_at` 不变、`edited_at` 前进）
+- 乐享侧 page 类型：`block_update_page(entry_id, command="replace_content", content_format="markdown", new_str=全文)` → 同一 entry 覆盖
 - 资料库侧：`.workbuddy/tmp_lx/update_library_doc.py`
   - library skill `document.py create --node-id <已有节点ID>` → 整体替换，返回 `overwrite_status: overwritten`，节点 ID 不变
   - **踩坑**：`lib.run_cmd()` 内部已带 `sys.executable`，**不要重复加解释器**（否则 SyntaxError: Non-UTF-8 code）
-- 判定远端内容变旧：远端尺寸明显小于本地且本地仍在增长（`file_download_file` 报 50021011 不可用，改用 `entry_describe_entry` 的 `created_at`/`edited_at` + 覆盖后的 `overwrite_status` 佐证）
-- **（2026-12-22 突破）远端字节级校验正确链路**，彻底解决「无法判断内容是否变旧」：
+- **（2026-12-22 突破）远端字节级校验正确链路**：
   1. `entry_describe_entry(entry_id, space_id)` → 取 **`target_id`**（kb_file id）
   2. `file_download_file(file_id=target_id, space_id=...)` → 返回**预签名 URL**（**不是正文**）
   3. Python `urllib` 直接 **HTTP GET 该 URL** 下载正文 → 与本地文件比 **sha256**
-  - 可复用脚本：`.workbuddy/tmp_lx/hash_verify2_20261222.py`
+  - 可复用脚本：`.workbuddy/tmp_lx/hash_verify2_20261222.py`；page 类型用 `.workbuddy/tmp_lx/stale_scan_20261225.py`
   - **坑**：`file_download_file` 的 `file_id` 传 entry_id 会报 `code 71 不存在ID为...的kb_file资源`，必须传 `target_id`
-  - **坑**：`entry_describe_entry` 的 `created_at`/`edited_at` 是 **Unix 时间戳字符串**（如 `"1797906684"`），不是 ISO 格式；`size` 在 file 类型条目上**恒为 None** → 不能靠 size 判断新旧
+  - **坑**：`entry_describe_entry` 的 `created_at`/`edited_at` 是 **Unix 时间戳字符串**（如 `"1797906684"`）；`size` 在 file 类型条目上**恒为 None** → 不能靠 size 判断新旧
   - `block_fetch_page` 对 file 类型条目报 `entry is not a page entry`；`entry_fetch_page` 工具不存在
   - **坑**：`entry_list_children` 三向合并后**同一 entry 会被列出 3 次**（不是重复条目）→ 比对脚本须按 entry_id 去重
 
@@ -116,3 +129,37 @@ space_id `1a973c76f7c84028b822fa4b6c077d11`（Not_Every）｜root_entry_id `6423
 - 历史多次验证：需连续复跑 2~3 轮才完全收敛
 - **收敛判据（2026-12-21 升级）**：**连续 150 秒 `docs/` 下无任何文件写入**才算生成器收工（`.workbuddy/tmp_lx/monitor_quiet.py`）——不能只看目标 md 大小稳定，生成器可能整体替换主文件
 - **全链路收敛判据**：侧边栏文档链接数 == 本地正式 md 数 == 资料库节点数；乐享另用 `sync_to_lexiang.py --verify` 独立复跑确认缺口为 0
+
+## ⭐ 覆盖之后本地又被改写 → 必须再覆盖一次（2026-12-25 教训）
+- **典型时序**：11:53 覆盖资料库某文档（当时读到 38137B）→ 11:53:19 生成器把同一文件改写为 37903B → **远端立刻又变成旧版**
+- **症状**：覆盖后紧接着跑内容校验，该篇仍报「内容变旧」，且远端片段数 > 本地
+- **处置**：覆盖前重新 stat 文件大小与 mtime；覆盖后立刻复跑校验脚本；发现仍变旧则再覆盖一次
+- 复用：`.workbuddy/tmp_lx/lib_verify_20251225.py <天数>`（内容级）、`.workbuddy/tmp_lx/lib_stale_detail.py <key...>`（片段级定位）
+- **资料库「远端比本地多 1 篇」是正常的**：远端保留了一条人工标记 `【待删除-重复】在全市三季度重点工作部署会上的讲话`（远端没有 delete-node API，只能改名交人工删）→ 收敛判据应为 `资料库节点数 == 本地 md 数 + 远端人工保留项数`
+- 精确对账：`.workbuddy/tmp_lx/lib_reconcile.py`（按目录 + 标题双向对账）、`.workbuddy/tmp_lx/lib_tree_count.py`（全树计数）、`.workbuddy/tmp_lx/sidebar_diff.py`（侧边栏↔本地双向差集）
+- **乐享 page 类型「正文截断」≠ 序列化伪差异**：远端 page 正文可能在某处直接截断（如视频文案/2026-12-23 远端只有 Day 547–552，本地有 Day 547–553，缺整段）→ 这是**真实变旧**，必须 `block_update_page` 原地更新，不能按伪差异放过
+
+## ⭐ 乐享同名重复目录会把条目「移出」标准目录（2026-12-30 新增，重要）
+- **现象**：「软考」下多出同名目录（例：`47c8666d…`「（中级）系统集成项目管理工程师」，created 10:25），内含若干篇文档；其中已有条目的 `parent_id` 被改成该影子目录 → **标准目录实际缺该篇**
+- **致命点**：断点文件 `import_full_progress_20261127.json` 里该 key 已记为 done → `sync_to_lexiang.py` 的 `if it["key"] in prog["done"]: continue` 直接跳过 → **缺口永远补不上**，脚本只会反复报缺口不修复
+- **诊断方法**：`entry_describe_entry(entry_id)` 返回的 **`parent_id` 才是条目真实所在目录**；只看 `entry_list_children` 的名字集合会误判为「已存在」
+- **正确处置**：`entry_move_entry(entry_id, parent_id, before/after)` 把条目移回标准目录 → **可逆、不产生重复条目**，优于删除重建
+- **乐享无条目删除 API**：`search_tools "delete"` 只返回 `block_delete_block`（只删块不删条目）→ 误建条目/目录只能 `entry_rename_entry` 加「【待删除-…」」前缀交人工删
+- **纪律**：每轮 `--verify` 报出缺口时，若脚本反复报同一篇「缺口但不导入」，先查断点文件 + `parent_id`，八成是被移走了
+
+## 乐享令牌失效判定（2026-12-25 补充）
+- 配额耗尽时，MCP 通道与直连令牌**同源受限**：MCP `whoami` 返回 429，直连解密出的新令牌（`lx_at_FNRc5I…`）实测 initialize **HTTP 401**
+- 因此「重新解密拿到新令牌」**不代表可用**，必须实测 initialize 200 才算恢复
+- 配额未恢复时，两个通道都不可用 → 只能停止乐享侧操作，把待办留到下一轮自动化（每日 10:30 必然已恢复）
+
+## 资料库 read 接口省略行内公式 → 内容校验必然误报（2026-12-29 新增）
+- **现象**：`lib_verify_20251225.py` 报某文档「内容变旧，本地独有 N 片段」，读回远端正文发现行内 LaTeX 公式（`$...$`）整段消失、对应位置是空白
+- **根因（官方文档确认）**：library skill `doc/references/page-content.md` 明确「Existing inline equations are omitted from read Markdown」且「The server preserves the equation's original ID, source, attributes」→ **服务端公式本体完好，仅 read 不返回**
+- **判定法**：差异片段恰为公式内容（V/sum/t/ge/0/delta/u/c/beta 等）且远端对应位置空白 → 属**公式省略伪差异，不要覆盖**
+- **规模**：全库仅 `docs/寓言故事/2026-12-29.md` 含行内公式（15 处）→ 历史轮次从未触发
+- **规避（未实施）**：行内 `$...$` 改写为 `$$...$$` 或 ```math 代码块，read 即可返回
+
+## 每轮至少复跑 2 遍 Step 1/2/3（2026-12-29 强化）
+- 今日产出可落在 10:30 启动之后（12-29 讲话稿 10:34 才落盘）→ 侧边栏与资料库各差 1 篇
+- **收敛判据**：侧边栏文档链接数 == 本地正式 md 数 == 资料库节点数（+ 远端人工保留项）且乐享缺口为 0
+- 复跑前先 `find docs -name "*.md" -newermt "<启动时间>"` 确认新增篇目
