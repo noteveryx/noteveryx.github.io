@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>知识库 · 数据驾驶舱</title>
+<meta name="description" content="知识库数据可视化大屏 · 高端金黑主题">
+<meta name="theme-color" content="#04070f">
+<link rel="icon" type="image/png" href="../assets/image/favicon-round.png">
+<link rel="apple-touch-icon" href="../assets/image/pwa-192x192.png">
+<link rel="manifest" href="../manifest.json">
+<link rel="stylesheet" href="../assets/css/tools-slot.css">
+<script src="../assets/js/nav-kit.js" defer></script>
+<script src="../assets/js/fs-kit.js" defer></script>
+<script src="../assets/js/translate-kit.js" defer></script>
+<script src="../assets/js/dock-kit.js" defer></script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="知识库">
+<style>
+  :root{
+    --bg:#04070f;
+    --gold:#d8b573; --gold-2:#f2ddab; --gold-3:#a98d55;
+    --gold-dim:rgba(216,181,115,.32);
+    --line:rgba(216,181,115,.16);
+    --line2:rgba(255,255,255,.09);
+    --panel:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.016));
+    --ink:#eef2f8; --muted:#95a1b5; --dim:#5f6b80;
+    --mono:ui-monospace,'Cascadia Mono',Consolas,monospace;
+    --serif:'Songti SC','STSong','SimSun',Georgia,serif;
+    --num:Georgia,'Times New Roman',serif;
+    --sans:'PingFang SC','Microsoft YaHei','Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{color-scheme:dark;-webkit-text-size-adjust:100%}
+  body{
+    font-family:var(--sans);color:var(--ink);background:var(--bg);
+    padding:max(16px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));
+    min-height:100vh;
+  }
+  .bg-fx{position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:
+      radial-gradient(1100px 560px at 14% -8%,rgba(216,181,115,.11),transparent 62%),
+      radial-gradient(880px 500px at 92% -4%,rgba(64,110,255,.09),transparent 60%),
+      radial-gradient(1000px 720px at 50% 112%,rgba(216,181,115,.07),transparent 62%),
+      var(--bg)}
+  .bg-fx::before{content:"";position:absolute;inset:0;
+    background-image:linear-gradient(rgba(255,255,255,.024) 1px,transparent 1px),
+      linear-gradient(90deg,rgba(255,255,255,.024) 1px,transparent 1px);
+    background-size:56px 56px;
+    -webkit-mask-image:radial-gradient(1300px 900px at 50% 12%,#000 26%,transparent 78%);
+            mask-image:radial-gradient(1300px 900px at 50% 12%,#000 26%,transparent 78%)}
+
+  /* ===== 顶栏 ===== */
+  .top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+    padding:6px 4px 16px;border-bottom:1px solid var(--line);position:relative}
+  .top::after{content:"";position:absolute;left:4px;right:4px;bottom:-1px;height:1px;
+    background:linear-gradient(90deg,transparent,var(--gold-dim) 18%,rgba(242,221,171,.6) 50%,var(--gold-dim) 82%,transparent)}
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand-gem{flex:0 0 auto;width:34px;height:34px;transform:rotate(45deg);border-radius:8px;
+    background:linear-gradient(135deg,#f6e3b4,#d8b573 55%,#8f7440);
+    box-shadow:0 0 18px rgba(216,181,115,.45),inset 0 0 6px rgba(255,255,255,.5)}
+  .brand-gem::after{content:"";display:block;width:14px;height:14px;margin:10px auto 0;transform:rotate(0deg);
+    background:rgba(6,10,20,.55);border-radius:3px;box-shadow:inset 0 0 4px rgba(255,255,255,.35)}
+  .brand h1{font-family:var(--serif);font-size:23px;font-weight:700;letter-spacing:.22em;
+    background:linear-gradient(180deg,#fdf3d9,#e6c88b 55%,#b28f4e);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .brand-sub{font:10px var(--mono);letter-spacing:.42em;color:var(--gold-dim);margin-top:3px;text-transform:uppercase}
+  .top-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;padding:6px 14px;background:rgba(216,181,115,.05)}
+  .chip b{font-family:var(--num);color:var(--gold-2);font-size:14px}
+  .chip-today{border-color:rgba(216,181,115,.4);box-shadow:0 0 14px -4px rgba(216,181,115,.4)}
+  .chip-today b{color:#ffe9b8}
+  /* 互跳按钮；dock-kit 页头工具钮（absolute 贴右缘）仍需预留位置 */
+  .swap-btn{cursor:pointer;text-decoration:none}
+  .swap-btn:hover{color:#f2e7cd;border-color:var(--gold-dim)}
+  @media (min-width:900px){.top-meta{margin-right:96px}}
+
+  /* 全站标准返回按钮 */
+  .back-btn{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#f2e7c9;flex:0 0 auto;
+    border:1px solid var(--line);background:rgba(216,181,115,.06);text-decoration:none;transition:all .15s}
+  .back-btn:hover{border-color:var(--gold-dim);color:#ffe9b8;box-shadow:0 0 12px rgba(216,181,115,.35)}
+  html.drill-open .dk{visibility:hidden}
+
+  /* 可下钻的元素 */
+  .kpi,.soft-bars li,.book-bars li,.book-auth span,#donut,#bars,#growth{cursor:pointer}
+  .kpi:hover{border-color:var(--gold-dim)}
+  .soft-bars li:hover .sn{color:#f2e7cd}
+  .book-auth span:hover{color:#f2e7cd;border-color:var(--gold-dim)}
+
+  /* ===== KPI ===== */
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin:16px 0}
+  .kpi{position:relative;border:1px solid var(--line);border-radius:14px;padding:13px 16px 11px;
+    background:linear-gradient(165deg,rgba(216,181,115,.08),rgba(255,255,255,.015));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 18px 40px -28px rgba(0,0,0,.9);overflow:hidden}
+  .kpi::after{content:"";position:absolute;right:-30px;top:-30px;width:70px;height:70px;border-radius:50%;
+    background:radial-gradient(circle,rgba(216,181,115,.16),transparent 70%)}
+  .kpi .l{font-size:11px;letter-spacing:.18em;color:var(--muted)}
+  .kpi .v{font-family:var(--num);font-size:29px;line-height:1.25;margin-top:3px;white-space:nowrap;
+    background:linear-gradient(180deg,#fff7e3,#eccf94 60%,#c39c5b);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .kpi .v i{font-style:normal;font-size:14px;margin-left:2px}
+  .kpi .s{font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap}
+
+  /* ===== 面板 ===== */
+  .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:13px}
+  .panel{position:relative;grid-column:span 12;min-width:0;border:1px solid var(--line);border-radius:14px;
+    padding:15px 17px 15px;background:var(--panel);backdrop-filter:blur(6px);
+    box-shadow:0 24px 50px -34px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.05);
+    opacity:0;transform:translateY(14px);transition:opacity .6s ease,transform .6s ease}
+  .panel.in{opacity:1;transform:none}
+  .panel::before,.panel::after{content:"";position:absolute;width:13px;height:13px;pointer-events:none;opacity:.85}
+  .panel::before{top:-1px;left:-1px;border-top:1px solid var(--gold-dim);border-left:1px solid var(--gold-dim);border-radius:14px 0 0 0}
+  .panel::after{bottom:-1px;right:-1px;border-bottom:1px solid var(--gold-dim);border-right:1px solid var(--gold-dim);border-radius:0 0 14px 0}
+  .panel h2{display:flex;align-items:baseline;gap:10px;font-family:var(--serif);font-size:16px;font-weight:600;
+    letter-spacing:.16em;color:#f3e7c9;margin-bottom:12px}
+  .panel h2::before{content:"◆";font-size:9px;color:var(--gold);letter-spacing:0;transform:translateY(-2px)}
+  .panel h2 b{margin-left:auto;font-family:var(--num);font-size:14px;font-weight:400;color:var(--gold-2);letter-spacing:.02em}
+  .panel h2 small{font:10px var(--mono);letter-spacing:.24em;color:var(--dim)}
+
+  .p-cats,.p-soft,.p-heat,.p-recent,.p-books,.p-pages{display:flex;flex-direction:column}
+  .donut-wrap{flex:1}
+  .soft-bars{flex:1;justify-content:space-between}
+  .book-bars{flex:1;justify-content:space-evenly}
+  .page-grid{flex:1;align-content:center}
+  .heat-year{flex:1;justify-content:center}
+  .heat-month{display:flex;flex-direction:column;justify-content:center;flex:1}
+
+  /* 分类构成 */
+  .donut-wrap{display:flex;align-items:center;gap:14px}
+  #donut{flex:0 0 auto;width:158px;height:158px}
+  .donut-legend{flex:1;min-width:0;list-style:none;display:flex;flex-direction:column;gap:7px}
+  .donut-legend li{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);cursor:pointer;transition:color .15s}
+  .donut-legend li:hover,.donut-legend li.on{color:#f2e7cd}
+  .donut-legend i{flex:0 0 auto;width:8px;height:8px;border-radius:2px;background:var(--c)}
+  .donut-legend .n{white-space:nowrap}
+  .donut-legend .v{margin-left:auto;font-family:var(--num);font-size:12px;color:#cfe0f5;white-space:nowrap}
+  .donut-legend .v s{text-decoration:none;color:var(--dim);font-size:10.5px;margin-left:3px}
+
+  /* 图表 */
+  .chart-tabs{display:flex;gap:8px;margin-bottom:10px}
+  .chart-tabs button{font-size:12px;letter-spacing:.1em;color:var(--muted);cursor:pointer;
+    background:rgba(216,181,115,.06);border:1px solid var(--line);border-radius:999px;padding:5px 16px;transition:all .15s}
+  .chart-tabs button:hover{color:#f2e7cd;border-color:var(--gold-dim)}
+  .chart-tabs button.on{color:#0a0d14;font-weight:700;border-color:transparent;
+    background:linear-gradient(180deg,#f4dfae,#d0a75f);box-shadow:0 0 12px rgba(216,181,115,.4)}
+  .chart-box{position:relative;height:238px}
+  .chart-box canvas{position:absolute;inset:0;width:100%;height:100%}
+  canvas[hidden]{display:none}
+
+  /* 软考 */
+  .soft-bars{list-style:none;display:flex;flex-direction:column;gap:11px}
+  .soft-bars li{display:grid;grid-template-columns:minmax(96px,auto) 1fr;gap:4px 10px;align-items:center;cursor:pointer}
+  .soft-bars .sn{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .soft-bars .st{height:7px;border-radius:4px;background:rgba(255,255,255,.06);overflow:hidden}
+  .soft-bars .sf{display:block;height:100%;width:0;border-radius:4px;
+    background:linear-gradient(90deg,rgba(216,181,115,.25),#e9cd93);box-shadow:0 0 10px rgba(216,181,115,.4);
+    transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+  .soft-bars .sv{grid-column:2;font:11px var(--num);color:var(--dim);white-space:nowrap}
+  .soft-bars li:hover .sn{color:#f2e7cd}
+
+  /* 热力 */
+  .heat-year{display:flex;flex-direction:column;gap:8px}
+  .heat-year[hidden],.heat-month[hidden]{display:none}
+  .heat-months{display:grid;font:10px var(--mono);color:var(--dim)}
+  .heat-months span{white-space:nowrap}
+  .heat-main{display:flex;gap:6px}
+  .heat-days{display:grid;grid-template-rows:repeat(7,var(--heat-cell,12px));gap:3px;font:9px var(--mono);color:var(--dim);text-align:right}
+  .heat-days span{line-height:var(--heat-cell,12px)}
+  .heat-grid{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,var(--heat-cell,12px));grid-auto-columns:var(--heat-cell,12px);gap:3px}
+  .heat-grid i{border-radius:3px;background:rgba(255,255,255,.05)}
+  .heat-grid i.v1{background:rgba(216,181,115,.28)}
+  .heat-grid i.v2{background:rgba(216,181,115,.52)}
+  .heat-grid i.v3{background:#e2c485}
+  .heat-grid i.v4{background:#f4dfae;box-shadow:0 0 6px rgba(244,223,174,.55)}
+  .heat-grid i.today{outline:1px solid #ffe9b8;outline-offset:1px}
+  .heat-grid i[data-date]{cursor:pointer;transition:transform .12s}
+  .heat-grid i[data-date]:hover{transform:scale(1.25);z-index:2}
+  .heat-month .pick{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-bottom:10px}
+  .heat-month .pick button{min-height:36px;font:12px var(--num);color:var(--muted);cursor:pointer;
+    background:rgba(216,181,115,.06);border:1px solid var(--line);border-radius:8px;transition:all .15s}
+  .heat-month .pick button:hover{color:#f2e7cd;border-color:var(--gold-dim)}
+  .heat-month .pick button[aria-selected="true"]{color:#0a0d14;font-weight:700;border-color:transparent;
+    background:linear-gradient(180deg,#f4dfae,#d0a75f);box-shadow:0 0 12px rgba(216,181,115,.4)}
+  .cal-week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;font:10px var(--mono);color:var(--dim);text-align:center;margin-bottom:5px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:34px;gap:5px}
+  .cal-grid i{border-radius:5px;background:rgba(255,255,255,.05)}
+  .cal-grid b{display:flex;align-items:flex-start;justify-content:flex-start;padding:3px 4px;border-radius:5px;
+    font:11px/1 var(--num);font-weight:400;color:rgba(238,242,248,.85);cursor:pointer;transition:transform .12s}
+  .cal-grid b.v1{background:rgba(216,181,115,.28)}
+  .cal-grid b.v2{background:rgba(216,181,115,.52)}
+  .cal-grid b.v3{background:#e2c485;color:#1d1608;font-weight:700}
+  .cal-grid b.v4{background:#f4dfae;color:#1d1608;font-weight:700;box-shadow:0 0 8px rgba(244,223,174,.5)}
+  .cal-grid b.today{outline:1px solid #ffe9b8;outline-offset:1px}
+  .cal-grid b:hover{transform:scale(1.06)}
+  .heat-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px dashed var(--line2);
+    font-size:11px;color:var(--dim)}
+  .heat-foot b{font-family:var(--num);color:var(--gold-2);font-weight:400}
+  .heat-legend{margin-left:auto;display:flex;align-items:center;gap:4px}
+  .heat-legend i{width:10px;height:10px;border-radius:2px}
+
+  /* 最近更新 */
+  .recent{list-style:none;display:flex;flex-direction:column;gap:7px;flex:1;min-height:0;overflow-y:auto;
+    padding-right:3px;scrollbar-width:thin;scrollbar-color:rgba(216,181,115,.35) transparent}
+  .recent::-webkit-scrollbar{width:4px}
+  .recent::-webkit-scrollbar-thumb{background:rgba(216,181,115,.35);border-radius:2px}
+  .recent li a{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:8px 10px;border-radius:9px;
+    border:1px solid var(--line2);background:rgba(255,255,255,.025);text-decoration:none;transition:border-color .15s,background .15s}
+  .recent li a:hover{border-color:var(--gold-dim);background:rgba(216,181,115,.07)}
+  .recent .rc{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--c,#d8b573);white-space:nowrap}
+  .recent .rc::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--c,#d8b573);box-shadow:0 0 6px var(--c,#d8b573)}
+  .recent .rt{grid-column:2;font-size:12.5px;color:#e8eef8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .recent .rd{font:10px var(--mono);color:var(--dim);white-space:nowrap}
+
+  /* 藏书 */
+  .book-bars{list-style:none;display:flex;flex-direction:column;gap:9px;margin-bottom:12px}
+  .book-bars li{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;font-size:12px;cursor:pointer}
+  .book-bars .bn{color:var(--muted);white-space:nowrap}
+  .book-bars .bt{height:6px;border-radius:3px;background:rgba(255,255,255,.06);overflow:hidden}
+  .book-bars .bf{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,rgba(216,181,115,.25),#ecd098);transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
+  .book-bars .bv{font:11px var(--num);color:var(--dim)}
+  .book-bars li:hover .bn{color:#f2e7cd}
+  .book-auth{display:flex;flex-wrap:wrap;gap:6px}
+  .book-auth span{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:rgba(216,181,115,.05)}
+  .book-auth b{font-family:var(--num);color:var(--gold-2);font-weight:400}
+
+  /* 页面矩阵 */
+  .pages-hd{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .pg-legend{display:flex;gap:8px;flex-wrap:wrap}
+  .pg-legend span{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);cursor:pointer;
+    border:1px solid var(--line2);border-radius:999px;padding:4px 12px;transition:all .15s}
+  .pg-legend span:hover{color:#f2e7cd;border-color:var(--gold-dim)}
+  .pg-legend span.on{color:#0a0d14;background:linear-gradient(180deg,#f4dfae,#d0a75f);border-color:transparent;font-weight:700}
+  .pg-legend i{width:8px;height:8px;border-radius:2px;background:var(--c);box-shadow:0 0 6px var(--c)}
+  .pg-legend span.on i{background:#0a0d14;box-shadow:none}
+  .page-grid{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+  .pg{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:8px;
+    text-decoration:none;font-size:12.5px;color:#e6ecf6;white-space:nowrap;
+    background:rgba(255,255,255,.03);border:1px solid var(--line2);transition:all .15s}
+  .pg i{width:7px;height:7px;border-radius:2px;background:var(--c,#d8b573);box-shadow:0 0 7px var(--c,#d8b573)}
+  .pg:hover{border-color:var(--gold-dim);background:rgba(216,181,115,.1);transform:translateY(-1px);box-shadow:0 8px 18px -10px rgba(216,181,115,.5)}
+  .pg.off{opacity:.22;pointer-events:none}
+
+  /* 底栏 */
+  .foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px;padding:12px 4px 2px;
+    border-top:1px solid var(--line);font-size:11.5px;color:var(--dim)}
+  .foot b{font-family:var(--num);color:var(--gold-2);font-weight:400}
+
+  /* 下钻抽屉 */
+  html.drill-open,html.drill-open body{overflow:hidden !important}
+  .drill-mask{position:fixed;inset:0;z-index:70;background:rgba(2,5,12,.66);backdrop-filter:blur(4px);
+    opacity:0;pointer-events:none;transition:opacity .22s ease;touch-action:none}
+  .drill-mask.open{opacity:1;pointer-events:auto}
+  .drill{position:fixed;top:0;right:0;bottom:0;z-index:80;width:min(560px,94vw);display:flex;flex-direction:column;
+    background:linear-gradient(170deg,#0b1020,#070a14);border-left:1px solid var(--gold-dim);
+    box-shadow:-28px 0 70px -24px rgba(0,0,0,.9),-10px 0 44px -20px rgba(216,181,115,.4);
+    transform:translateX(102%);transition:transform .28s cubic-bezier(.25,.9,.3,1);pointer-events:none}
+  .drill.open{transform:none;pointer-events:auto}
+  .d-hd{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .d-back{width:34px;height:34px;border-radius:9px;border:1px solid var(--line2);background:none;color:var(--muted);
+    font-size:18px;line-height:1;cursor:pointer;flex:0 0 auto;transition:all .15s}
+  .d-back:hover{color:#f2e7c9;border-color:var(--gold-dim)}
+  .d-ttl-wrap{min-width:0;flex:1}
+  .d-ttl-wrap h3{font-family:var(--serif);font-size:15px;font-weight:600;letter-spacing:.08em;color:#f3e7c9;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .d-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .d-sub b{font-family:var(--num);color:var(--gold-2);font-weight:400}
+  .d-close{width:34px;height:34px;border-radius:9px;border:1px solid var(--line2);background:none;color:var(--muted);
+    cursor:pointer;font-size:13px;flex:0 0 auto;transition:all .15s}
+  .d-close:hover{color:#f2e7c9;border-color:var(--gold-dim)}
+  .d-search{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line2)}
+  .d-search input{flex:1;min-width:0;background:rgba(255,255,255,.04);border:1px solid var(--line2);border-radius:8px;
+    color:var(--ink);font:13px var(--sans);padding:8px 12px;outline:none;transition:border-color .15s}
+  .d-search input:focus{border-color:var(--gold-dim)}
+  .d-count{font:11px var(--num);color:var(--dim);white-space:nowrap}
+  .d-body{flex:1;min-height:0;overflow-y:auto;padding:8px 10px 14px;
+    scrollbar-width:thin;scrollbar-color:rgba(216,181,115,.35) transparent}
+  .d-body::-webkit-scrollbar{width:4px}
+  .d-body::-webkit-scrollbar-thumb{background:rgba(216,181,115,.35);border-radius:2px}
+  .d-list{list-style:none;display:flex;flex-direction:column;gap:6px}
+  .d-note{font-size:12px;color:var(--dim);padding:8px 10px;line-height:1.7}
+  .d-note b{color:var(--gold-2);font-family:var(--num);font-weight:400}
+  .d-head{font-size:12px;letter-spacing:.16em;color:var(--gold);padding:10px 10px 2px}
+  .d-nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:9px;
+    border:1px solid var(--line2);background:rgba(255,255,255,.02);cursor:pointer;color:var(--ink);
+    font-family:var(--sans);font-size:13px;transition:border-color .15s,background .15s;text-decoration:none}
+  .d-nav:hover{border-color:var(--gold-dim);background:rgba(216,181,115,.07)}
+  .d-nv-t{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center}
+  .d-nv-s{margin-left:auto;font:11px var(--num);color:var(--dim);white-space:nowrap}
+  .d-nv-s b{color:var(--gold-2);font-weight:400}
+  .d-nv-a{color:var(--gold-dim);flex:0 0 auto}
+  .d-doc{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;padding:9px 12px;border-radius:9px;
+    border:1px solid var(--line2);background:rgba(255,255,255,.02);text-decoration:none;transition:border-color .15s,background .15s}
+  .d-doc:hover{border-color:var(--gold-dim);background:rgba(216,181,115,.06)}
+  .d-date{font:11px var(--num);color:var(--gold-2);white-space:nowrap;line-height:20px}
+  .d-date.none{color:var(--dim)}
+  .d-doc .d-date.cat-chip{font-family:var(--sans);padding:1px 8px;border-radius:5px;line-height:18px;text-align:center;
+    border:1px solid var(--cc,#d8b573);background:rgba(216,181,115,.07);color:var(--cc,#d8b573)}
+  .d-main{min-width:0}
+  .d-t{display:block;font-size:13px;color:#eef2f8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .d-m{display:block;font-size:11px;color:var(--dim);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .d-dot{display:inline-block;width:7px;height:7px;border-radius:2px;background:var(--cc,#d8b573);
+    box-shadow:0 0 7px var(--cc,#d8b573);margin-right:6px;vertical-align:middle}
+  .d-empty{display:none;padding:30px;text-align:center;color:var(--dim);font-size:13px}
+  .d-empty.show{display:block}
+  .d-empty b{display:block;font-size:22px;margin-bottom:6px;color:var(--gold-dim)}
+
+  /* tooltip */
+  .tip{position:fixed;z-index:90;pointer-events:none;padding:7px 11px;border-radius:8px;font-size:12px;color:#f0e6cf;
+    background:rgba(10,14,26,.94);border:1px solid var(--gold-dim);box-shadow:0 10px 26px -10px rgba(0,0,0,.8);
+    opacity:0;transform:translateY(4px);transition:opacity .12s,transform .12s;white-space:nowrap}
+  .tip.show{opacity:1;transform:none}
+
+  /* 响应式 */
+  @media (max-width:1120px){
+    .kpis{grid-template-columns:repeat(3,1fr)}
+    .recent{max-height:400px}
+  }
+  @media (min-width:761px) and (max-width:1120px){
+    .grid{grid-template-columns:repeat(2,1fr);
+      grid-template-areas:"cats months" "heat recent" "soft books" "pages pages"}
+    .p-cats{grid-area:cats}.p-months{grid-area:months}.p-soft{grid-area:soft}
+    .p-heat{grid-area:heat}.p-recent{grid-area:recent}.p-books{grid-area:books}
+    .p-pages{grid-area:pages}
+  }
+  @media (min-width:1121px){
+    .grid{grid-template-areas:
+      "cats cats cats months months months months months months soft soft soft"
+      "heat heat heat heat heat heat recent recent recent books books books"
+      "pages pages pages pages pages pages pages pages pages pages pages pages"}
+    .p-cats{grid-area:cats}.p-months{grid-area:months}.p-soft{grid-area:soft}
+    .p-heat{grid-area:heat}.p-recent{grid-area:recent}.p-books{grid-area:books}
+    .p-pages{grid-area:pages}
+    .p-heat,.p-recent{height:384px}
+  }
+  @media (max-width:760px){
+    body{padding:12px 12px max(14px,env(safe-area-inset-bottom))}
+    .kpis{grid-template-columns:repeat(2,1fr);gap:9px;margin:12px 0}
+    .kpi{padding:11px 13px}
+    .kpi .v{font-size:24px}
+    .grid{gap:10px}
+    .panel{padding:13px 14px}
+    .panel h2{font-size:14.5px;letter-spacing:.1em}
+    .p-cats,.p-months,.p-soft,.p-heat,.p-recent,.p-books{grid-column:span 12}
+    .donut-wrap{justify-content:center}
+    .chart-box{height:200px}
+    .brand h1{font-size:18px;letter-spacing:.14em}
+    .brand-gem{width:28px;height:28px}
+    .brand-gem::after{width:11px;height:11px;margin:8px auto 0}
+    .pg{height:34px;font-size:12.5px}
+    .cal-grid{grid-auto-rows:40px;gap:6px}
+    .cal-grid b{font-size:12px}
+    .heat-month .pick{grid-template-columns:repeat(4,1fr)}
+    .recent .rt{white-space:normal}
+    .foot{flex-direction:column;gap:4px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="bg-fx" aria-hidden="true"></div>
+
+<header class="top">
+  <div class="brand">
+    <a class="back-btn" href="../x.html" title="返回独立页面" aria-label="返回">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <span class="brand-gem" aria-hidden="true"></span>
+    <div>
+      <h1>知识库 · 数据驾驶舱</h1>
+      <p class="brand-sub">Knowledge OS · Data Cockpit</p>
+    </div>
+  </div>
+  <div class="top-meta">
+    <a class="chip swap-btn" href="dashboard.html" title="切换到科技蓝风格大屏（经典版）">科技蓝版</a>
+    <span class="chip chip-today">今日产出 <b id="todayN">—</b> 篇</span>
+    <span class="chip">数据更新 <b id="updD">—</b></span>
+  </div>
+</header>
+
+<section class="kpis" id="kpis" aria-label="核心指标"></section>
+
+<main class="grid">
+  <section class="panel p-cats">
+    <h2>分类构成</h2>
+    <div class="donut-wrap">
+      <canvas id="donut" role="img" aria-label="文档分类占比环形图"></canvas>
+      <ul class="donut-legend" id="donutLegend"></ul>
+    </div>
+  </section>
+
+  <section class="panel p-months">
+    <h2>产出曲线 <small>OUTPUT TREND</small></h2>
+    <div class="chart-tabs" role="tablist">
+      <button class="on" data-tab="growth" role="tab" aria-selected="true">累计增长</button>
+      <button data-tab="bars" role="tab" aria-selected="false">月度产出</button>
+    </div>
+    <div class="chart-box">
+      <canvas id="growth" role="img" aria-label="累计产出增长曲线"></canvas>
+      <canvas id="bars" role="img" aria-label="月度产出柱状图" hidden></canvas>
+    </div>
+  </section>
+
+  <section class="panel p-soft">
+    <h2>软考科目 <b id="softTotal"></b></h2>
+    <ul class="soft-bars" id="softBars"></ul>
+  </section>
+
+  <section class="panel p-heat">
+    <h2>每日产出 <small>DAILY HEAT</small></h2>
+    <div class="heat-year" id="heatYear">
+      <div class="heat-months" id="heatMonths"></div>
+      <div class="heat-main">
+        <div class="heat-days" aria-hidden="true"><span>一</span><span></span><span>三</span><span></span><span>五</span><span></span><span>日</span></div>
+        <div class="heat-grid" id="heatGrid" role="img" aria-label="每日文档产出热力图"></div>
+      </div>
+    </div>
+    <div class="heat-month" id="heatMonthView" hidden>
+      <div class="pick" id="monthPick" role="tablist" aria-label="选择月份"></div>
+      <div class="cal-week" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+      <div class="cal-grid" id="calGrid" role="group" aria-label="当月每日产出"></div>
+    </div>
+    <footer class="heat-foot">
+      <span id="heatStat"></span>
+      <span class="heat-legend">少<i style="background:rgba(255,255,255,.05)"></i><i style="background:rgba(216,181,115,.28)"></i><i style="background:rgba(216,181,115,.52)"></i><i style="background:#e2c485"></i><i style="background:#f4dfae"></i>多</span>
+    </footer>
+  </section>
+
+  <section class="panel p-recent">
+    <h2>最近更新</h2>
+    <ul class="recent" id="recentList"></ul>
+  </section>
+
+  <section class="panel p-books">
+    <h2>藏书风华 <b id="bookTotal"></b></h2>
+    <ul class="book-bars" id="bookBars"></ul>
+    <div class="book-auth" id="bookAuth"></div>
+  </section>
+
+  <section class="panel p-pages">
+    <div class="pages-hd">
+      <h2 style="margin-bottom:0">独立页面矩阵</h2>
+      <div class="pg-legend" id="pgLegend"></div>
+      <b style="margin-left:auto;font-family:var(--num);color:var(--gold-2);font-size:15px" id="pgTotal"></b>
+    </div>
+    <div class="page-grid" id="pageGrid"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span id="footStat"></span>
+  <span>数据由知识库自动生成 · 更新于 <b id="footUpd"></b></span>
+</footer>
+
+<div class="drill-mask" id="drillMask" aria-hidden="true"></div>
+<aside class="drill" id="drill" role="dialog" aria-modal="true" aria-labelledby="drillTitle" aria-hidden="true">
+  <div class="d-hd">
+    <button class="d-back" id="drillBack" type="button" title="返回上一级" aria-label="返回上一级" hidden>&#8249;</button>
+    <div class="d-ttl-wrap">
+      <h3 id="drillTitle">数据下钻</h3>
+      <div class="d-sub" id="drillSub"></div>
+    </div>
+    <button class="d-close" id="drillClose" type="button" title="关闭" aria-label="关闭下钻面板">&#10005;</button>
+  </div>
+  <div class="d-search" id="drillSearch">
+    <input id="drillFilter" type="search" placeholder="输入关键词过滤…" aria-label="过滤下钻列表" autocomplete="off">
+    <span class="d-count" id="drillCount"></span>
+  </div>
+  <div class="d-body" id="drillBody" tabindex="-1">
+    <ul class="d-list" id="drillList"></ul>
+    <div class="d-empty" id="drillEmpty"><b>∅</b>没有匹配的数据</div>
+  </div>
+</aside>
+<div class="tip" id="tip" aria-hidden="true"></div>
+
+<script src="../assets/js/panel-kit.js"></script>
+<script>
+const INLINE_DATA = {"updated":"2026-12-30","docs":{"total":1195,"dated":1155,"chars":7239172,"charsWan":723.9,"cats":[{"n":"软考","c":771,"w":551.0,"chars":5509927},{"n":"高性价比","c":34,"w":73.3,"chars":732637},{"n":"讲话稿","c":125,"w":38.5,"chars":385431},{"n":"申论","c":123,"w":28.3,"chars":283223},{"n":"寓言故事","c":58,"w":27.0,"chars":269503},{"n":"视频文案","c":81,"w":5.6,"chars":56315},{"n":"其他","c":3,"w":0.2,"chars":2136}],"detail":{"软考":[["2026-12-30","工业现代化的内涵、阶段演进与水平判定（对应教材第1章 1.3.2）","软考/（中级）系统集成项目管理工程师/2026-12-30",12311],["2026-12-30","配置项识别与配置基线体系","软考/（高级）信息系统项目管理师/2026-12-30",8256],["2026-12-29","架构分类与三种融合方式：横向、纵向、纵横","软考/（中级）系统集成项目管理工程师/2026-12-29",15221],["2026-12-29","流程分类与流程层级体系","软考/（高级）信息系统项目管理师/2026-12-29",11755],["2026-12-28","IT 服务设计的定位与三种服务设计路径","软考/（中级）系统集成项目管理工程师/2026-12-28",11988],["2026-12-28","机会与威胁的镜像关系及四类机会应对策略","软考/（高级）信息系统项目管理师/2026-12-28",8801],["2026-12-28","质量保证与质量审核的本质分野","软考/（高级）信息系统项目管理师/2026-12-28-2",13620],["2026-12-25","采购工作说明书与采购文件编制（教材第12章 12.2 实施采购）","软考/（中级）系统集成项目管理工程师/2026-12-25",11801],["2026-12-25","项目复杂性的六维识别与三级分级","软考/（高级）信息系统项目管理师/2026-12-25",9473],["2026-12-23","业务应用集成的发展三阶段与\"技术要求\"三条红线（对应教材第7章 7.4）","软考/（中级）系统集成项目管理工程师/2026-12-23",12035],["2026-12-23","项目融资的四种模式与判据","软考/（高级）信息系统项目管理师/2026-12-23",9673],["2026-12-22","信息基础：定义、十一项特征、七项质量属性与传输模型（对应教材第1章 1.1.1）","软考/（中级）系统集成项目管理工程师/2026-12-22",13572],["2026-12-22","自建或外购决策模型","软考/（高级）信息系统项目管理师/2026-12-22",15644],["2026-12-21","道德与法律的区别与联系（教材第18章 18.1 道德与道德规范）","软考/（中级）系统集成项目管理工程师/2026-12-21",12292],["2026-12-21","项目绩效考核的三层评价体系与主体独立性","软考/（高级）信息系统项目管理师/2026-12-21",13547],["2026-12-21","投标承诺的构成与\"履约基准线\"合成","软考/（高级）信息系统项目管理师/2026-12-21-2",18622],["2026-12-18","运维服务交付六大关键过程（服务台·事件·问题·变更·配置·发布）","软考/（中级）系统集成项目管理工程师/2026-12-18",10549],["2026-12-18","职业道德的三层结构与三个关系维度","软考/（高级）信息系统项目管理师/2026-12-18",11715],["2026-12-17","系统集成的四个层次与判别口径（对应第7章 7.1）","软考/（中级）系统集成项目管理工程师/2026-12-17",15893],["2026-12-17","项目收尾的\"五关一闭环\"模型与行政收尾、合同收尾双线并行","软考/（高级）信息系统项目管理师/2026-12-17",7593],["2026-12-16","业务应用集成三阶段的反向辨析与能力差异（对应第7章 7.4）","软考/（中级）系统集成项目管理工程师/2026-12-16",16257],["2026-12-16","敏捷度量三层结构与五种度量反模式","软考/（高级）信息系统项目管理师/2026-12-16",11627],["2026-12-15","业务应用集成的发展历程三阶段（对应第7章 7.4）","软考/（中级）系统集成项目管理工程师/2026-12-15",14453],["2026-12-15","群体思维：从众、压抑异议与决策病理","软考/（高级）信息系统项目管理师/2026-12-15",13613],["2026-12-14","道德规范的四层次与公德—私德三分（教材第18章 职业道德规范 · 道德规范的层次划分）","软考/（中级）系统集成项目管理工程师/2026-12-14",17609],["2026-12-14","项目资源需求计划：资源日历、资源分解结构与资源量口径","软考/（高级）信息系统项目管理师/2026-12-14",8035],["2026-12-11","网络规划的内容体系：八项规划全景（对应第7章 7.2.2 网络设备集成）","软考/（中级）系统集成项目管理工程师/2026-12-11",14859],["2026-12-11","项目生命周期形态的四种基本形态与选型判据","软考/（高级）信息系统项目管理师/2026-12-11",13687],["2026-12-10","系统集成接口的类型划分与接口契约管理","软考/（中级）系统集成项目管理工程师/2026-12-10",19181],["2026-12-10","运维期服务化管理的本质：从\"交付物管护\"转向\"服务水平经营\"","软考/（高级）信息系统项目管理师/2026-12-10",11931],["2026-12-09","道德规范的作用与效力层次（教材第18章 18.1 道德与道德规范）","软考/（中级）系统集成项目管理工程师/2026-12-09",15059],["2026-12-09","信息化资产的界定与三向分类","软考/（高级）信息系统项目管理师/2026-12-09",13743],["2026-12-08","道德推理与道德困境（对应第18章）","软考/（中级）系统集成项目管理工程师/2026-12-08",17506],["2026-12-08","项目交付与产品运营的范式分野与转换条件","软考/（高级）信息系统项目管理师/2026-12-08",11259],["2026-12-07","弱电工程十大子系统的拓扑与介质要点（对应第7章 7.2.1）","软考/（中级）系统集成项目管理工程师/2026-12-07",16994],["2026-12-07","业务连续性管理的五阶段与信息安全管理体系的边界","软考/（高级）信息系统项目管理师/2026-12-07",13469],["2026-12-04","架构基础：六项设计原则与四层总体框架（对应第4章 4.1）","软考/（中级）系统集成项目管理工程师/2026-12-04",20175],["2026-12-04","广域网四类交换技术：电路、报文、分组与混合交换（对应第7章 7.2.2）","软考/（中级）系统集成项目管理工程师/2026-12-04-2",14014],["2026-12-04","技术债的本质界定与四象限分类","软考/（高级）信息系统项目管理师/2026-12-04",16410],["2026-12-03","系统集成基础的四大目标与典型集成项目特点（对应第7章 7.1）","软考/（中级）系统集成项目管理工程师/2026-12-03",16728],["2026-12-03","信息化发展战略与规划的四层结构及与\"战略—规划—项目\"的衔接（对应第1章 1.3）","软考/（中级）系统集成项目管理工程师/2026-12-03-2",12361],["2026-12-03","道德的四大功能与道德评价的两类主体（对应第18章）","软考/（中级）系统集成项目管理工程师/2026-12-03-3",12270],["2026-12-03","道德失范行为的分类识别与分级定性（对应第18章）","软考/（中级）系统集成项目管理工程师/2026-12-03-4",12512],["2026-12-03","阶段闸门治理的本质：从\"过程检查\"转向\"投资决策\"","软考/（高级）信息系统项目管理师/2026-12-03",10113],["2026-12-02","信息化内涵的四个方面与国家信息化体系六要素（对应第1章）","软考/（中级）系统集成项目管理工程师/2026-12-02",16331],["2026-12-02","IT服务的五大特征与四类服务外延（对应第3章 3.1）","软考/（中级）系统集成项目管理工程师/2026-12-02-2",17653],["2026-12-02","政府和社会资本合作模式与适用边界","软考/（高级）信息系统项目管理师/2026-12-02",11171],["2026-12-01","道德与职业道德的区分及职业道德七大特征（对应第18章）","软考/（中级）系统集成项目管理工程师/2026-12-01",14312],["2026-12-01","政府投资管理制度框架与项目审批\"三制\"","软考/（高级）信息系统项目管理师/2026-12-01",12127],["2026-11-30","智能建筑与楼宇智能化系统集成架构","软考/（中级）系统集成项目管理工程师/2026-11-30",8481],["2026-11-30","数据要素市场化与\"三权分置\"确权机制","软考/（高级）信息系统项目管理师/2026-11-30",16641],["2026-11-27","软件规模度量与功能点分析","软考/（中级）系统集成项目管理工程师/2026-11-27",13414],["2026-11-27","投标成本结构与报价构成","软考/（高级）信息系统项目管理师/2026-11-27",10859],["2026-11-26","容器与镜像治理（供应链视角）","软考/（中级）系统集成项目管理工程师/2026-11-26",10712],["2026-11-26","交付到运营的三重交接：对象、清单与签认","软考/（高级）信息系统项目管理师/2026-11-26",11941],["2026-11-25","数据中心机房分级（A、B、C 级）与业务重要性匹配","软考/（中级）系统集成项目管理工程师/2026-11-25",9508],["2026-11-25","安全开发生命周期与项目阶段的安全活动映射","软考/（高级）信息系统项目管理师/2026-11-25",13092],["2026-11-24","网络工程实施流程与方案评审关口","软考/（中级）系统集成项目管理工程师/2026-11-24",11161],["2026-11-24","政务信息化\"三同一\"与集约化建设要求","软考/（高级）信息系统项目管理师/2026-11-24",12886],["2026-11-23","IT服务财务管理框架：成本归集、分配、核算与预算控制","软考/（中级）系统集成项目管理工程师/2026-11-23",29534],["2026-11-23","供应商分级分类管理体系","软考/（高级）信息系统项目管理师/2026-11-23",25138],["2026-11-20","信息系统工程监理单位资质管理与监理机构设置","软考/（中级）系统集成项目管理工程师/2026-11-20",10333],["2026-11-20","风险融资与风险应对策略的层次关系","软考/（高级）信息系统项目管理师/2026-11-20",12919],["2026-11-19","监理机构组建与岗位配置的三重约束","软考/（中级）信息系统监理师/2026-11-19",10276],["2026-11-19","操作系统安全基线体系与分层设计","软考/（中级）信息系统管理工程师/2026-11-19",15075],["2026-11-19","系统割接与割接方案编制","软考/（中级）系统集成项目管理工程师/2026-11-19",9950],["2026-11-19","项目文档分类体系与编号规则","软考/（高级）信息系统项目管理师/2026-11-19",8732],["2026-11-19","论文选题决策与素材组织","软考/（高级）系统分析师/2026-11-19",13376],["2026-11-19","浏览器渲染流水线与关键渲染路径","软考/（高级）系统架构设计师/2026-11-19",14427],["2026-11-19","信息化体系六要素","软考/（高级）系统规划与管理师/2026-11-19",8414],["2026-11-18","信息无障碍与适老化建设的法定要求与标准体系","软考/（中级）信息系统监理师/2026-11-18",9004],["2026-11-18","容器平台版本生命周期管理与版本收敛","软考/（中级）信息系统管理工程师/2026-11-18",22400],["2026-11-18","信息系统运行管理、维护管理与运维体系三层架构","软考/（中级）系统集成项目管理工程师/2026-11-18",25299],["2026-11-18","价值工程与价值的三个要素","软考/（高级）信息系统项目管理师/2026-11-18",14255],["2026-11-18","音视频编解码与媒体格式：决定架构成本的第一性变量","软考/（高级）系统架构设计师/2026-11-18",15898],["2026-11-18","信息系统规划的六种方法与选型判据","软考/（高级）系统规划与管理师/2026-11-18",14309],["2026-11-17","GitOps收敛模型：期望状态与实际状态的持续对账","软考/（中级）信息系统管理工程师/2026-11-17",15728],["2026-11-17","生成式人工智能与大模型的能力边界","软考/（中级）系统集成项目管理工程师/2026-11-17",14051],["2026-11-17","功能点估算法与软件规模度量","软考/（高级）信息系统项目管理师/2026-11-17",13862],["2026-11-17","异构计算体系结构与算力类型谱系","软考/（高级）系统分析师/2026-11-17",14861],["2026-11-17","内核态与用户态：特权级划分与系统调用机制","软考/（高级）系统架构设计师/2026-11-17",9701],["2026-11-17","信息资源管理的内涵与信息资源规划","软考/（高级）系统规划与管理师/2026-11-17",13210],["2026-11-16","项目假设与约束的本质界定及五类边界要素辨析","软考/（高级）信息系统项目管理师/2026-11-16",18309],["2026-11-16","复杂度分析的精细化：摊还分析与主定理","软考/（高级）系统分析师/2026-11-16",10573],["2026-11-16","形式化方法与模型检验","软考/（高级）系统架构设计师/2026-11-16",12402],["2026-11-16","项目收益管理的内涵与五过程框架","软考/（高级）系统规划与管理师/2026-11-16",10684],["2026-11-13","监理项目部的作业文件体系与三层次结构","软考/（中级）信息系统监理师/2026-11-13",15852],["2026-11-13","端侧版本碎片与兼容性基线","软考/（中级）信息系统管理工程师/2026-11-13",16041],["2026-11-13","信息化基本内涵与\"从小到大\"的五个层次","软考/（中级）系统集成项目管理工程师/2026-11-13",17004],["2026-11-13","问题的本质与四象限分类","软考/（高级）信息系统项目管理师/2026-11-13",13954],["2026-11-13","联盟链架构与许可链治理体系","软考/（高级）系统分析师/2026-11-13",16108],["2026-11-13","异构计算体系结构与处理器类型选型","软考/（高级）系统架构设计师/2026-11-13",11763],["2026-11-13","知识管理与组织学习的内涵辨析","软考/（高级）系统规划与管理师/2026-11-13",8509],["2026-11-12","监理四类会议体系与功能边界","软考/（中级）信息系统监理师/2026-11-12",9868],["2026-11-12","遗留系统的四种处置策略与绞杀者模式","软考/（中级）信息系统管理工程师/2026-11-12",16774],["2026-11-12","面向对象方法与UML 2.x 分类体系","软考/（中级）系统集成项目管理工程师/2026-11-12",15040],["2026-11-12","软件测试管理全过程与测试过程模型","软考/（高级）信息系统项目管理师/2026-11-12",15158],["2026-11-12","实时系统分类与时间约束模型","软考/（高级）系统分析师/2026-11-12",14413],["2026-11-12","敏捷交付方法族与三大框架选型","软考/（高级）系统规划与管理师/2026-11-12",10711],["2026-11-11","监理项目级风险管理与风险登记册","软考/（中级）信息系统监理师/2026-11-11",12641],["2026-11-11","大模型即服务（MaaS）与「模型作为配置项」的服务化运维","软考/（中级）信息系统管理工程师/2026-11-11",20498],["2026-11-11","极限编程（XP）实践体系与工程价值观","软考/（中级）系统集成项目管理工程师/2026-11-11",10352],["2026-11-11","项目验收的类型、主体与组织机制","软考/（高级）信息系统项目管理师/2026-11-11",14573],["2026-11-11","遗留系统数据迁移与双写一致性工程化","软考/（高级）系统分析师/2026-11-11",10986],["2026-11-11","排队论基本模型与肯德尔记号","软考/（高级）系统架构设计师/2026-11-11",9641],["2026-11-11","项目人力资源管理四过程与团队组建","软考/（高级）系统规划与管理师/2026-11-11",13760],["2026-11-10","工程质量事故与安全生产事故的双轨等级划分","软考/（中级）信息系统监理师/2026-11-10",13838],["2026-11-10","软件配置管理（SCM）三大要素与配置项全生命周期","软考/（中级）信息系统管理工程师/2026-11-10",19526],["2026-11-10","标准化体系与标准的层次效力","软考/（中级）系统集成项目管理工程师/2026-11-10",15114],["2026-11-10","组织过程资产（OPA）与组织过程基线（OPB）","软考/（高级）信息系统项目管理师/2026-11-10",11264],["2026-11-10","车联网与智能网联汽车总体架构与标准体系","软考/（高级）系统分析师/2026-11-10",30214],["2026-11-10","存储引擎的两条技术路线：B+树与LSM树","软考/（高级）系统架构设计师/2026-11-10",12852],["2026-11-10","可行性研究、项目评估、项目决策与项目立项的四者区分","软考/（高级）系统规划与管理师/2026-11-10",10641],["2026-11-09","监理企业质量管理体系的三层落地结构","软考/（中级）信息系统监理师/2026-11-09",13434],["2026-11-09","性能指标体系与SLO（服务级别目标）","软考/（中级）信息系统管理工程师/2026-11-09",13002],["2026-11-09","项目整合管理与阶段管理","软考/（中级）系统集成项目管理工程师/2026-11-09",17159],["2026-11-09","标准体系五级结构与信息技术标准分类","软考/（高级）信息系统项目管理师/2026-11-09",14518],["2026-11-09","Serverless 无服务器架构总论与服务形态判据","软考/（高级）系统分析师/2026-11-09",22769],["2026-11-09","软件工程经济学与架构决策的关系","软考/（高级）系统架构设计师/2026-11-09",15288],["2026-11-09","数据治理组织体系与角色职责","软考/（高级）系统规划与管理师/2026-11-09",11011],["2026-11-06","外部监督体系与监理的法定定位边界","软考/（中级）信息系统监理师/2026-11-06",15589],["2026-11-06","标准化与标准体系（五级标准、标准化法、采用国际标准三种方式）","软考/（中级）信息系统管理工程师/2026-11-06",10068],["2026-11-06","项目风险的内涵与风险管理过程链","软考/（中级）系统集成项目管理工程师/2026-11-06",7275],["2026-11-06","变革管理模型与变革领导力（Kotter 八步 + ADKAR + Lewin 三段模型）","软考/（高级）信息系统项目管理师/2026-11-06",16638],["2026-11-06","容器化基础与 OCI 运行时规范","软考/（高级）系统分析师/2026-11-06",15516],["2026-11-06","遗留系统迁移的总体策略与切换模式选型","软考/（高级）系统架构设计师/2026-11-06",15954],["2026-11-06","采购策略与合同模式选型","软考/（高级）系统规划与管理师/2026-11-06",12459],["2026-11-04","信息系统工程监理标准与规范体系","软考/（中级）信息系统监理师/2026-11-04",14199],["2026-11-04","运维外包模式与第三方服务商管理","软考/（中级）信息系统管理工程师/2026-11-04",13031],["2026-11-04","项目集与项目组合的本质区别","软考/（中级）系统集成项目管理工程师/2026-11-04",5838],["2026-11-04","招标投标法律体系与\"必须招标\"的范围界定","软考/（高级）信息系统项目管理师/2026-11-04",11933],["2026-11-04","词法分析（Lexical Analysis）与正规式到有限自动机的构造","软考/（高级）系统分析师/2026-11-04",23129],["2026-11-04","CAP 定理的精确辨析与一致性模型谱系","软考/（高级）系统架构设计师/2026-11-04",15420],["2026-11-04","项目质量管理三过程与质量基准","软考/（高级）系统规划与管理师/2026-11-04",12869],["2026-11-03","监理单位资质管理与承接范围边界","软考/（中级）信息系统监理师/2026-11-03",11390],["2026-11-03","数据中心机房与物理环境管理","软考/（中级）信息系统管理工程师/2026-11-03",12266],["2026-11-03","项目绩效域的总体框架：八大绩效域","软考/（中级）系统集成项目管理工程师/2026-11-03",8528],["2026-11-03","IT治理与IT管理（治理定方向，管理做执行）","软考/（高级）信息系统项目管理师/2026-11-03",10447],["2026-11-03","形式化方法总览（Formal Methods）","软考/（高级）系统分析师/2026-11-03",17189],["2026-11-03","数字政府总体架构与政务信息化顶层设计","软考/（高级）系统架构设计师/2026-11-03",13861],["2026-11-03","项目范围管理与范围基准三件套","软考/（高级）系统规划与管理师/2026-11-03",11340],["2026-11-02","试运行、初步验收与竣工验收的时序条件与移交前置控制","软考/（中级）信息系统监理师/2026-11-02",15798],["2026-11-02","网络运维管理体系与分层运维模型","软考/（中级）信息系统管理工程师/2026-11-02",12127],["2026-11-02","项目范围管理六过程与范围基准三件套","软考/（中级）系统集成项目管理工程师/2026-11-02",7084],["2026-11-02","国家信息化体系六要素与信息化的内涵","软考/（高级）信息系统项目管理师/2026-11-02",12408],["2026-11-02","管道-过滤器架构风格（Pipe-Filter）","软考/（高级）系统分析师/2026-11-02",13540],["2026-11-02","软件构件与构件模型","软考/（高级）系统架构设计师/2026-11-02",14320],["2026-11-02","项目整合管理（Project Integration Management）","软考/（高级）系统规划与管理师/2026-11-02",9355],["2026-10-30","项目论证评估的层次与基本程序","软考/（中级）信息系统监理师/2026-10-30",12663],["2026-10-30","磁盘阵列与 RAID 选型","软考/（中级）信息系统管理工程师/2026-10-30",8414],["2026-10-30","项目沟通管理概述与沟通模型","软考/（中级）系统集成项目管理工程师/2026-10-30",7067],["2026-10-30","遗留系统改造模式与现代化路径","软考/（高级）信息系统项目管理师/2026-10-30",9600],["2026-10-30","排队论基础：Little 定律、利用率与排队长度","软考/（高级）系统分析师/2026-10-30",18244],["2026-10-30","流式计算引擎与批流一体架构","软考/（高级）系统架构设计师/2026-10-30",12280],["2026-10-30","项目成本管理全流程与成本基准","软考/（高级）系统规划与管理师/2026-10-30",8784],["2026-10-29","项目前期阶段与监理介入的价值前移","软考/（中级）信息系统监理师/2026-10-29",14031],["2026-10-29","云计算服务模式与云迁移策略","软考/（中级）信息系统管理工程师/2026-10-29",9426],["2026-10-29","招标投标法律体系与政府采购方式","软考/（中级）系统集成项目管理工程师/2026-10-29",6050],["2026-10-29","数据治理体系与数据标准","软考/（高级）信息系统项目管理师/2026-10-29",5681],["2026-10-29","存储引擎内核结构：Buffer Pool、WAL 与 Checkpoint","软考/（高级）系统分析师/2026-10-29",13330],["2026-10-29","维度建模体系与总线矩阵","软考/（高级）系统架构设计师/2026-10-29",7929],["2026-10-29","风险管理的内涵与治理框架","软考/（高级）系统规划与管理师/2026-10-29",11166],["2026-10-28","监理实施阶段的职责定位","软考/（中级）信息系统监理师/2026-10-28",19817],["2026-10-28","信息安全管理体系与安全域划分","软考/（中级）信息系统管理工程师/2026-10-28",14871],["2026-10-28","项目进度管理概述与框架","软考/（中级）系统集成项目管理工程师/2026-10-28",14670],["2026-10-28","合同类型选择与风险分配的基本逻辑","软考/（高级）信息系统项目管理师/2026-10-28",8504],["2026-10-28","CAP 理论与 PACELC 的现实解读","软考/（高级）系统分析师/2026-10-28",11254],["2026-10-28","容器化基础：镜像、分层与隔离机制","软考/（高级）系统架构设计师/2026-10-28",15731],["2026-10-28","信息化战略与战略实施","软考/（高级）系统规划与管理师/2026-10-28",12684],["2026-10-27","监理介入的三个时点","软考/（中级）信息系统监理师/2026-10-27",15634],["2026-10-27","服务目录（Service Catalogue）：把服务变成可管理的资产","软考/（中级）信息系统管理工程师/2026-10-27",18729],["2026-10-27","项目合同价款的三种类型与选择","软考/（中级）系统集成项目管理工程师/2026-10-27",16626],["2026-10-27","项目、项目集、组合与运营的层次关系","软考/（高级）信息系统项目管理师/2026-10-27",9599],["2026-10-27","可观测性的三支柱与\"可观测 ≠ 可监控\"","软考/（高级）系统分析师/2026-10-27",13627],["2026-10-27","RESTful 设计的六条约束","软考/（高级）系统架构设计师/2026-10-27",15846],["2026-10-27","IT 治理的三个层次：治理、管理、组织","软考/（高级）系统规划与管理师/2026-10-27",17687],["2026-10-26","智慧城市与\"一网统管\"项目的总体架构与监理统合要点","软考/（中级）信息系统监理师/2026-10-26",8228],["2026-10-26","信息系统生命周期与开发过程模型","软考/（中级）信息系统管理工程师/2026-10-26",14682],["2026-10-26","线性规划与资源优化配置","软考/（中级）系统集成项目管理工程师/2026-10-26",7429],["2026-10-26","决策树与期望货币价值（EMV）","软考/（高级）信息系统项目管理师/2026-10-26",7139],["2026-10-26","数字孪生（Digital Twin）","软考/（高级）系统分析师/2026-10-26",9607],["2026-10-26","国家标准体系与标准化实施","软考/（高级）系统架构设计师/2026-10-26",9274],["2026-10-26","需求工程与需求管理","软考/（高级）系统规划与管理师/2026-10-26",21749],["2026-10-23","监理的质量控制核心方法：旁站、巡视、平行检验","软考/（中级）信息系统监理师/2026-10-23",8915],["2026-10-23","信息系统审计与合规管理","软考/（中级）信息系统管理工程师/2026-10-23",7905],["2026-10-23","项目成本管理的核心框架","软考/（中级）系统集成项目管理工程师/2026-10-23",6175],["2026-10-23","项目管理绩效域（Performance Domains）","软考/（高级）信息系统项目管理师/2026-10-23",6177],["2026-10-23","遗留系统的本质定义","软考/（高级）系统分析师/2026-10-23",9088],["2026-10-23","大模型应用架构的四层全景","软考/（高级）系统架构设计师/2026-10-23",9757],["2026-10-23","数字政府的本质定义","软考/（高级）系统规划与管理师/2026-10-23",7624],["2026-10-22","隐蔽工程验收与工序交接检查","软考/（中级）信息系统监理师/2026-10-22",16183],["2026-10-22","信息系统运行维护的 SLA 与运维考核体系","软考/（中级）信息系统管理工程师/2026-10-22",21180],["2026-10-22","项目进度压缩与赶工决策方法","软考/（中级）系统集成项目管理工程师/2026-10-22",13240],["2026-10-22","项目人力资源管理（五过程 + 塔克曼五阶段）","软考/（高级）信息系统项目管理师/2026-10-22",8592],["2026-10-22","微服务架构与服务网格","软考/（高级）系统分析师/2026-10-22",11408],["2026-10-22","Kubernetes 调度机制与弹性设计","软考/（高级）系统架构设计师/2026-10-22",15542],["2026-10-22","信息化标准与规范体系","软考/（高级）系统规划与管理师/2026-10-22",4937],["2026-10-21","监理招投标阶段工作内容与法规依据","软考/（中级）信息系统监理师/2026-10-21",7924],["2026-10-21","信息化体系六要素与信息化发展战略","软考/（中级）信息系统管理工程师/2026-10-21",5940],["2026-10-21","项目配置管理与配置库","软考/（中级）系统集成项目管理工程师/2026-10-21",5136],["2026-10-21","项目整合管理七过程","软考/（高级）信息系统项目管理师/2026-10-21",6074],["2026-10-21","大模型推理服务架构","软考/（高级）系统分析师/2026-10-21",9090],["2026-10-21","ATAM（架构权衡分析方法）","软考/（高级）系统架构设计师/2026-10-21",8035],["2026-10-21","管理科学基础与三性问题","软考/（高级）系统规划与管理师/2026-10-21",5905],["2026-10-20","运维阶段与保修期监理","软考/（中级）信息系统监理师/2026-10-20",6537],["2026-10-20","信息系统运行维护基础（IT运维通识）","软考/（中级）信息系统管理工程师/2026-10-20",6664],["2026-10-20","项目采购管理六过程组与战略意义","软考/（中级）系统集成项目管理工程师/2026-10-20",14378],["2026-10-20","项目进度管理六过程","软考/（高级）信息系统项目管理师/2026-10-20",2946],["2026-10-20","企业架构与 TOGAF ADM","软考/（高级）系统分析师/2026-10-20",7828],["2026-10-20","架构风格与架构模式","软考/（高级）系统架构设计师/2026-10-20",6435],["2026-10-20","企业架构规划（EA，Enterprise Architecture）","软考/（高级）系统规划与管理师/2026-10-20",4769],["2026-10-19","合同争议解决与反索赔监理","软考/（中级）信息系统监理师/2026-10-19",4076],["2026-10-19","信息系统规划与立项管理","软考/（中级）信息系统管理工程师/2026-10-19",12502],["2026-10-19","项目风险管理七过程组与核心理念","软考/（中级）系统集成项目管理工程师/2026-10-19",12085],["2026-10-19","项目资源管理六过程","软考/（高级）信息系统项目管理师/2026-10-19",3292],["2026-10-19","面向对象分析（OOA）","软考/（高级）系统分析师/2026-10-19",3075],["2026-10-19","微服务架构（Microservices）","软考/（高级）系统架构设计师/2026-10-19",5110],["2026-10-19","信息系统战略规划（ISSP）","软考/（高级）系统规划与管理师/2026-10-19",2602],["2026-10-17","监理投资控制与计量支付审核","软考/（中级）信息系统监理师/2026-10-17",3803],["2026-10-17","信息系统运行维护管理基础","软考/（中级）信息系统管理工程师/2026-10-17",12014],["2026-10-17","项目质量管理核心理念与三过程","软考/（中级）系统集成项目管理工程师/2026-10-17",10989],["2026-10-17","项目干系人管理四过程","软考/（高级）信息系统项目管理师/2026-10-17",5441],["2026-10-17","软件需求分类与层次","软考/（高级）系统分析师/2026-10-17",5295],["2026-10-17","微服务架构演进与Service Mesh服务网格","软考/（高级）系统架构设计师/2026-10-17",4623],["2026-10-16","合同管理监理","软考/（中级）信息系统监理师/2026-10-16",3191],["2026-10-16","项目立项管理与可行性研究","软考/（中级）信息系统管理工程师/2026-10-16",12257],["2026-10-16","项目成本管理四过程与成本管理计划","软考/（中级）系统集成项目管理工程师/2026-10-16",9151],["2026-10-16","项目采购管理七过程","软考/（高级）信息系统项目管理师/2026-10-16",4335],["2026-10-16","UML 2.5 十四种图的分类体系","软考/（高级）系统分析师/2026-10-16",4260],["2026-10-16","DDD 战略设计（Strategic Design）","软考/（高级）系统架构设计师/2026-10-16",5219],["2026-10-16","AI治理框架与可信AI成熟度评估","软考/（高级）系统规划与管理师/2026-10-16",6878],["2026-10-15","信息安全监理的法律依据与监理内容","软考/（中级）信息系统监理师/2026-10-15",10598],["2026-10-15","IT服务管理与ITIL框架","软考/（中级）信息系统管理工程师/2026-10-15",11273],["2026-10-15","项目进度管理七过程与进度管理计划","软考/（中级）系统集成项目管理工程师/2026-10-15",9283],["2026-10-15","项目风险管理七过程组","软考/（高级）信息系统项目管理师/2026-10-15",5810],["2026-10-15","数据架构与数据治理框架","软考/（高级）系统分析师/2026-10-15",8029],["2026-10-15","高并发架构总体思路与容量规划","软考/（高级）系统架构设计师/2026-10-15",8647],["2026-10-15","信息化项目后评价与项目群治理","软考/（高级）系统规划与管理师/2026-10-15",3756],["2026-10-13","监理招标文件编制与评标办法","软考/（中级）信息系统监理师/2026-10-13",4077],["2026-10-13","信息化工程监理制度","软考/（中级）信息系统管理工程师/2026-10-13",1868],["2026-10-13","信息系统安全管理四层体系与ISMS","软考/（中级）系统集成项目管理工程师/2026-10-13",5862],["2026-10-13","项目质量管理三大过程与质量四等级","软考/（高级）信息系统项目管理师/2026-10-13",3456],["2026-10-13","领域驱动设计与战略建模","软考/（高级）系统分析师/2026-10-13",3518],["2026-10-13","混沌工程与韧性架构","软考/（高级）系统架构设计师/2026-10-13",4122],["2026-10-13","数字身份与隐私保护技术体系","软考/（高级）系统规划与管理师/2026-10-13",8847],["2026-10-12","监理质量控制三大手段（旁站/巡视/平行检验）","软考/（中级）信息系统监理师/2026-10-12",4134],["2026-10-12","信息化项目监理制度与监理大纲","软考/（中级）信息系统管理工程师/2026-10-12",5264],["2026-10-12","项目采购管理四过程与核心理念","软考/（中级）系统集成项目管理工程师/2026-10-12",5769],["2026-10-12","项目进度管理六过程","软考/（高级）信息系统项目管理师/2026-10-12",2445],["2026-10-12","软件架构评估方法","软考/（高级）系统分析师/2026-10-12",3727],["2026-10-12","Service Mesh 服务网格","软考/（高级）系统架构设计师/2026-10-12",2712],["2026-10-12","大模型LLM与生成式AI在政务场景的应用治理","软考/（高级）系统规划与管理师/2026-10-12",6842],["2026-10-10","监理招投标阶段的工作内容与监理大纲编制","软考/（中级）信息系统监理师/2026-10-10",5449],["2026-10-10","信息化项目人力资源管理","软考/（中级）信息系统管理工程师/2026-10-10",5510],["2026-10-10","项目风险管理七过程与核心理念","软考/（中级）系统集成项目管理工程师/2026-10-10",5407],["2026-10-10","项目范围管理六过程","软考/（高级）信息系统项目管理师/2026-10-10",4296],["2026-10-10","遗留系统演化策略","软考/（高级）系统分析师/2026-10-10",3848],["2026-10-10","Lambda架构","软考/（高级）系统架构设计师/2026-10-10",3437],["2026-10-10","数字孪生城市与城市信息模型CIM","软考/（高级）系统规划与管理师/2026-10-10",5121],["2026-10-09","监理安全管理的危大工程管控（安全监理核心）","软考/（中级）信息系统监理师/2026-10-09",5294],["2026-10-09","项目质量管理三大过程与核心理念","软考/（中级）系统集成项目管理工程师/2026-10-09",4593],["2026-10-09","项目沟通管理的3个过程（规划、管理、监督）","软考/（高级）信息系统项目管理师/2026-10-09",4844],["2026-10-09","系统可靠性与可用性","软考/（高级）系统分析师/2026-10-09",4190],["2026-10-09","云原生与Kubernetes高级调度","软考/（高级）系统架构设计师/2026-10-09",6109],["2026-10-08","监理项目整体管理（开局统全局）","软考/（中级）信息系统监理师/2026-10-08",4689],["2026-10-08","信息化项目合同管理","软考/（中级）信息系统管理工程师/2026-10-08",3853],["2026-10-08","项目收尾管理两大子过程","软考/（中级）系统集成项目管理工程师/2026-10-08",4876],["2026-10-08","项目成本管理的4个过程（规划、估算、预算、控制）","软考/（高级）信息系统项目管理师/2026-10-08",8508],["2026-10-08","信息系统安全总体架构","软考/（高级）系统分析师/2026-10-08",4394],["2026-10-08","大模型驱动的智能架构（LLM-Aware Architecture）","软考/（高级）系统架构设计师/2026-10-08",5052],["2026-10-08","数据要素与\"数据二十条\"政策框架","软考/（高级）系统规划与管理师/2026-10-08",9600],["2026-09-24","监理合同管理（合同管理核心）","软考/（中级）信息系统监理师/2026-09-24",3769],["2026-09-24","信息化项目变更管理","软考/（中级）信息系统管理工程师/2026-09-24",2934],["2026-09-24","项目采购管理","软考/（中级）系统集成项目管理工程师/2026-09-24",1848],["2026-09-24","团队绩效域","软考/（高级）信息系统项目管理师/2026-09-24",3981],["2026-09-24","面向对象分析（OOA）三大模型","软考/（高级）系统分析师/2026-09-24",5390],["2026-09-24","零信任架构（Zero Trust Architecture）","软考/（高级）系统架构设计师/2026-09-24",3195],["2026-09-24","智慧城市参考架构与成熟度模型","软考/（高级）系统规划与管理师/2026-09-24",4125],["2026-09-23","监理投资控制（三控核心之一）","软考/（中级）信息系统监理师/2026-09-23",3643],["2026-09-23","信息系统安全等级保护","软考/（中级）信息系统管理工程师/2026-09-23",3892],["2026-09-23","项目整体管理核心定位","软考/（中级）系统集成项目管理工程师/2026-09-23",2934],["2026-09-23","项目治理与组织治理协同","软考/（高级）信息系统项目管理师/2026-09-23",3919],["2026-09-23","结构化分析（SA）核心思想","软考/（高级）系统分析师/2026-09-23",3857],["2026-09-23","云原生架构与十二要素方法论","软考/（高级）系统架构设计师/2026-09-23",4554],["2026-09-23","数字化转型规划方法论与成熟度评估","软考/（高级）系统规划与管理师/2026-09-23",3952],["2026-09-22","工程总承包模式下的监理","软考/（中级）信息系统监理师/2026-09-22",3965],["2026-09-22","分布式存储与对象存储架构","软考/（中级）信息系统管理工程师/2026-09-22",3610],["2026-09-22","Scrum敏捷框架","软考/（中级）系统集成项目管理工程师/2026-09-22",3962],["2026-09-22","项目集管理","软考/（高级）信息系统项目管理师/2026-09-22",3500],["2026-09-22","模型驱动架构与低代码开发","软考/（高级）系统分析师/2026-09-22",3954],["2026-09-22","大型网站架构演化历程","软考/（高级）系统架构设计师/2026-09-22",3704],["2026-09-22","IT资产全生命周期管理","软考/（高级）系统规划与管理师/2026-09-22",3770],["2026-09-21","监理组织机构与总监负责制","软考/（中级）信息系统监理师/2026-09-21",3532],["2026-09-21","数据库运行管理与应用调优","软考/（中级）信息系统管理工程师/2026-09-21",3657],["2026-09-21","配置管理专项（配置库、基线与配置审计）","软考/（中级）系统集成项目管理工程师/2026-09-21",3900],["2026-09-21","项目治理与决策升级机制","软考/（高级）信息系统项目管理师/2026-09-21",3817],["2026-09-21","中间件技术分类与选型","软考/（高级）系统分析师/2026-09-21",3680],["2026-09-21","基于架构的软件开发方法","软考/（高级）系统架构设计师/2026-09-21",4019],["2026-09-21","IT服务监督管理框架（甲方四手段）","软考/（高级）系统规划与管理师/2026-09-21",3756],["2026-09-20","监理规划与监理实施细则","软考/（中级）信息系统监理师/2026-09-20",3745],["2026-09-20","操作系统核心管理","软考/（中级）信息系统管理工程师/2026-09-20",3734],["2026-09-20","双代号网络图与进度计算深化","软考/（中级）系统集成项目管理工程师/2026-09-20",4015],["2026-09-20","项目财务评价：净现值、内部收益率与投资回收期","软考/（高级）信息系统项目管理师/2026-09-20",3318],["2026-09-20","面向对象分析与统一建模语言","软考/（高级）系统分析师/2026-09-20",4302],["2026-09-20","软件架构风格与选型","软考/（高级）系统架构设计师/2026-09-20",4133],["2026-09-20","容量管理","软考/（高级）系统规划与管理师/2026-09-20",3620],["2026-09-18","双代号时标网络图与前锋线比较法","软考/（中级）信息系统监理师/2026-09-18",3595],["2026-09-18","数据结构基础","软考/（中级）信息系统管理工程师/2026-09-18",3428],["2026-09-18","项目集管理","软考/（中级）系统集成项目管理工程师/2026-09-18",3568],["2026-09-18","信息安全三性与纵深防御体系","软考/（高级）信息系统项目管理师/2026-09-18",3541],["2026-09-18","算法设计策略","软考/（高级）系统分析师/2026-09-18",4803],["2026-09-18","无服务器架构与函数计算","软考/（高级）系统架构设计师/2026-09-18",3412],["2026-09-18","数据中心规划设计与分级","软考/（高级）系统规划与管理师/2026-09-18",3473],["2026-09-17","智能化弱电工程监理","软考/（中级）信息系统监理师/2026-09-17",4139],["2026-09-17","终端数据防泄漏管理","软考/（中级）信息系统管理工程师/2026-09-17",4501],["2026-09-17","项目收尾与系统验收","软考/（中级）系统集成项目管理工程师/2026-09-17",4540],["2026-09-17","配置管理与变更控制深化","软考/（高级）信息系统项目管理师/2026-09-17",4297],["2026-09-17","嵌入式系统与实时操作系统","软考/（高级）系统分析师/2026-09-17",4424],["2026-09-17","大数据处理架构","软考/（高级）系统架构设计师/2026-09-17",4538],["2026-09-17","服务请求管理与服务台运营","软考/（高级）系统规划与管理师/2026-09-17",4122],["2026-09-16","信创工程监理","软考/（中级）信息系统监理师/2026-09-16",4309],["2026-09-16","桌面与终端运维管理","软考/（中级）信息系统管理工程师/2026-09-16",3899],["2026-09-16","软件开发模型与选型","软考/（中级）系统集成项目管理工程师/2026-09-16",4216],["2026-09-16","价值交付系统与项目运行环境","软考/（高级）信息系统项目管理师/2026-09-16",4151],["2026-09-16","软件复用与构件技术","软考/（高级）系统分析师/2026-09-16",3999],["2026-09-16","质量属性与架构设计战术","软考/（高级）系统架构设计师/2026-09-16",4073],["2026-09-16","IT服务营销与客户关系管理","软考/（高级）系统规划与管理师/2026-09-16",4170],["2026-09-15","数据工程监理","软考/（中级）信息系统监理师/2026-09-15",4056],["2026-09-15","指令流水线与计算机体系结构性能","软考/（中级）信息系统管理工程师/2026-09-15",4192],["2026-09-15","项目整合管理","软考/（中级）系统集成项目管理工程师/2026-09-15",4430],["2026-09-15","项目整合管理","软考/（高级）信息系统项目管理师/2026-09-15",4753],["2026-09-15","需求工程与需求管理","软考/（高级）系统分析师/2026-09-15",3736],["2026-09-15","面向对象设计六大原则","软考/（高级）系统架构设计师/2026-09-15",4642],["2026-09-15","IT服务规划设计","软考/（高级）系统规划与管理师/2026-09-15",4340],["2026-09-14","信息系统工程监理\"四控两管一协调\"总框架","软考/（中级）信息系统监理师/2026-09-14",5345],["2026-09-14","IT服务运营管理核心流程","软考/（中级）信息系统管理工程师/2026-09-14",6355],["2026-09-14","项目进度管理","软考/（中级）系统集成项目管理工程师/2026-09-14",5394],["2026-09-14","项目质量管理","软考/（高级）信息系统项目管理师/2026-09-14",5490],["2026-09-14","企业信息化战略规划","软考/（高级）系统分析师/2026-09-14",8013],["2026-09-14","系统安全架构设计","软考/（高级）系统架构设计师/2026-09-14",6627],["2026-09-14","信息系统安全管理与合规体系","软考/（高级）系统规划与管理师/2026-09-14",7015],["2026-09-11","网络与信息系统安全监理","软考/（中级）信息系统监理师/2026-09-11",16579],["2026-09-11","信息化与信息化社会基础","软考/（中级）信息系统管理工程师/2026-09-11",16553],["2026-09-11","项目立项管理与可行性研究","软考/（中级）系统集成项目管理工程师/2026-09-11",15466],["2026-09-11","计算机网络与TCP/IP体系结构","软考/（高级）系统分析师/2026-09-11",12988],["2026-09-11","云原生架构与微服务设计模式","软考/（高级）系统架构设计师/2026-09-11",14800],["2026-09-10","信息系统工程网络与安全监理","软考/（中级）信息系统监理师/2026-09-10",11893],["2026-09-10","信息系统管理工程师概述与职业道德","软考/（中级）信息系统管理工程师/2026-09-10",11357],["2026-09-10","系统集成项目立项管理与可行性研究","软考/（中级）系统集成项目管理工程师/2026-09-10",12300],["2026-09-10","高级项目管理战略治理与组织战略","软考/（高级）信息系统项目管理师/2026-09-10",12330],["2026-09-10","信息安全体系与等级保护2.0","软考/（高级）系统分析师/2026-09-10",12722],["2026-09-10","软件架构评估与ATAM方法","软考/（高级）系统架构设计师/2026-09-10",12497],["2026-09-10","信息系统项目管理与OPM组织级项目管理","软考/（高级）系统规划与管理师/2026-09-10",12636],["2026-09-09","信息系统工程监理法律基础与监理依据","软考/（中级）信息系统监理师/2026-09-09",11941],["2026-09-09","信息系统集成与系统集成项目管理","软考/（中级）信息系统管理工程师/2026-09-09",12472],["2026-09-09","项目变更管理与配置管理","软考/（中级）系统集成项目管理工程师/2026-09-09",12617],["2026-09-09","高级项目管理十大知识领域综合应用","软考/（高级）信息系统项目管理师/2026-09-09",11904],["2026-09-09","操作系统原理与进程管理","软考/（高级）系统分析师/2026-09-09",13171],["2026-09-09","软件架构风格与分布式通信","软考/（高级）系统架构设计师/2026-09-09",15202],["2026-09-09","大模型与生成式AI治理","软考/（高级）系统规划与管理师/2026-09-09",11332],["2026-09-08","招投标阶段监理工作要点","软考/（中级）信息系统监理师/2026-09-08",11234],["2026-09-08","信息系统规划与战略对齐","软考/（中级）信息系统管理工程师/2026-09-08",12420],["2026-09-08","项目管理五大过程组与十大知识领域","软考/（中级）系统集成项目管理工程师/2026-09-08",9539],["2026-09-08","项目集管理与项目组合管理","软考/（高级）信息系统项目管理师/2026-09-08",7496],["2026-09-08","信息系统需求分析方法","软考/（高级）系统分析师/2026-09-08",10793],["2026-09-08","微服务架构深度剖析","软考/（高级）系统架构设计师/2026-09-08",11199],["2026-09-08","AI治理与算法治理","软考/（高级）系统规划与管理师/2026-09-08",9512],["2026-09-04","监理文档管理体系（信息管理\"两管\"之一）","软考/（中级）信息系统监理师/2026-09-04",6493],["2026-09-04","项目风险管理","软考/（中级）信息系统管理工程师/2026-09-04",6278],["2026-09-04","项目变更管理六步法","软考/（中级）系统集成项目管理工程师/2026-09-04",3661],["2026-09-04","项目组合管理（Portfolio Management）","软考/（高级）信息系统项目管理师/2026-09-04",3951],["2026-09-04","系统架构评估方法 ATAM 与 SAAM","软考/（高级）系统分析师/2026-09-04",6787],["2026-09-04","分布式消息队列与事件驱动架构","软考/（高级）系统架构设计师/2026-09-04",3453],["2026-09-04","信息化项目战略规划方法论","软考/（高级）系统规划与管理师/2026-09-04",4052],["2026-08-29","项目集管理","软考/（高级）信息系统项目管理师/2026-08-29",2103],["2026-08-28","监理\"四控两管一协调\"总框架","软考/（中级）信息系统监理师/2026-08-28",5867],["2026-08-28","项目整合管理","软考/（中级）信息系统管理工程师/2026-08-28",4448],["2026-08-28","采购管理四过程","软考/（中级）系统集成项目管理工程师/2026-08-28",2921],["2026-08-28","论文写作结构与评分标准","软考/（高级）信息系统项目管理师/2026-08-28",3774],["2026-08-28","数据库范式与反范式","软考/（高级）系统分析师/2026-08-28",3882],["2026-08-28","分布式缓存架构模式","软考/（高级）系统架构设计师/2026-08-28",4080],["2026-08-28","数据要素与数据资源化","软考/（高级）系统规划与管理师/2026-08-28",8426],["2026-08-26","监理招标方式","软考/（中级）信息系统监理师/2026-08-26",3282],["2026-08-26","项目集管理（Program Management）","软考/（中级）信息系统管理工程师/2026-08-26",3630],["2026-08-26","合同类型三族系","软考/（中级）系统集成项目管理工程师/2026-08-26",2735],["2026-08-26","AI项目集与传统项目集差异","软考/（高级）信息系统项目管理师/2026-08-26",3267],["2026-08-26","软件过程模型与生命周期模型","软考/（高级）系统分析师/2026-08-26",7675],["2026-08-26","可观测性三大支柱","软考/（高级）系统架构设计师/2026-08-26",5346],["2026-08-26","AI治理（AI Governance）","软考/（高级）系统规划与管理师/2026-08-26",3052],["2026-08-25","监理工作方法五手段","软考/（中级）信息系统监理师/2026-08-25",3997],["2026-08-25","项目范围管理","软考/（中级）信息系统管理工程师/2026-08-25",3199],["2026-08-25","项目采购管理（Project Procurement Management）","软考/（中级）系统集成项目管理工程师/2026-08-25",4900],["2026-08-25","项目集管理（Program Management）","软考/（高级）信息系统项目管理师/2026-08-25",2707],["2026-08-25","软件测试基础与测试原则","软考/（高级）系统分析师/2026-08-25",4996],["2026-08-25","负载均衡分层与算法","软考/（高级）系统架构设计师/2026-08-25",3827],["2026-08-25","项目组合管理（PPM）","软考/（高级）系统规划与管理师/2026-08-25",2248],["2026-08-21","信息系统生命周期管理","软考/（中级）信息系统管理工程师/2026-08-21",5716],["2026-08-21","项目风险管理（Project Risk Management）","软考/（中级）系统集成项目管理工程师/2026-08-21",4655],["2026-08-21","大模型LLM技术演进与Transformer架构原理","软考/（高级）信息系统项目管理师/2026-08-21",12574],["2026-08-21","领域驱动设计 DDD","软考/（高级）系统分析师/2026-08-21",4733],["2026-08-21","架构师职业发展路径与能力模型","软考/（高级）系统架构设计师/2026-08-21",5252],["2026-08-21","大型信息化项目群管理与组合治理","软考/（高级）系统规划与管理师/2026-08-21",6459],["2026-08-20","招投标管理（监理前置环节）","软考/（中级）信息系统监理师/2026-08-20",6659],["2026-08-20","项目组合管理PPM与组织级项目管理OPM","软考/（中级）信息系统管理工程师/2026-08-20",5120],["2026-08-20","项目质量管理（Project Quality Management）","软考/（中级）系统集成项目管理工程师/2026-08-20",4617],["2026-08-20","信息系统全生命周期治理与阶段关口决策","软考/（高级）信息系统项目管理师/2026-08-20",7948],["2026-08-20","系统架构风格","软考/（高级）系统分析师/2026-08-20",3567],["2026-08-20","AI 辅助架构设计","软考/（高级）系统架构设计师/2026-08-20",3716],["2026-08-20","信息化项目战略规划方法论","软考/（高级）系统规划与管理师/2026-08-20",4785],["2026-08-19","质量控制（三控之一）","软考/（中级）信息系统监理师/2026-08-19",5606],["2026-08-19","项目质量管理（QC七大工具与质量保证/控制）","软考/（中级）信息系统管理工程师/2026-08-19",4771],["2026-08-19","项目收尾过程总览（Close Project / Phase）","软考/（中级）系统集成项目管理工程师/2026-08-19",3648],["2026-08-19","AI 时代项目经理能力升级与角色重塑","软考/（高级）信息系统项目管理师/2026-08-19",10052],["2026-08-19","信息安全体系架构","软考/（高级）系统分析师/2026-08-19",3158],["2026-08-19","软件架构评估方法","软考/（高级）系统架构设计师/2026-08-19",2474],["2026-08-19","信息化项目知识产权与软件资产管理","软考/（高级）系统规划与管理师/2026-08-19",5615],["2026-08-18","监理大纲、监理规划、监理细则三级文件体系","软考/（中级）信息系统监理师/2026-08-18",4397],["2026-08-18","项目沟通管理","软考/（中级）信息系统管理工程师/2026-08-18",4191],["2026-08-18","项目集管理（Programme Management）","软考/（中级）系统集成项目管理工程师/2026-08-18",2821],["2026-08-18","项目集管理与项目组合管理协同体系","软考/（高级）信息系统项目管理师/2026-08-18",5057],["2026-08-18","系统架构设计方法论","软考/（高级）系统分析师/2026-08-18",5333],["2026-08-18","云原生架构与运行时设计","软考/（高级）系统架构设计师/2026-08-18",6979],["2026-08-18","业务与信息系统战略对齐","软考/（高级）系统规划与管理师/2026-08-18",3262],["2026-08-17","监理三大目标控制总论","软考/（中级）信息系统监理师/2026-08-17",4171],["2026-08-17","项目进度管理网络图绘制","软考/（中级）信息系统管理工程师/2026-08-17",3992],["2026-08-17","项目质量管理","软考/（中级）系统集成项目管理工程师/2026-08-17",13529],["2026-08-17","系统运维与IT服务管理（ITSM）","软考/（高级）系统分析师/2026-08-17",5013],["2026-08-17","大模型驱动的智能架构","软考/（高级）系统架构设计师/2026-08-17",5912],["2026-08-17","IT服务运营管理（ITSM中的运营层）","软考/（高级）系统规划与管理师/2026-08-17",3271],["2026-08-14","监理合同与三方合同关系","软考/（中级）信息系统监理师/2026-08-14",3535],["2026-08-14","项目资源管理与团队建设","软考/（中级）系统集成项目管理工程师/2026-08-14",12624],["2026-08-14","风险七过程与ITTO联动体系","软考/（高级）信息系统项目管理师/2026-08-14",4205],["2026-08-14","软件测试层次与类型","软考/（高级）系统分析师/2026-08-14",4348],["2026-08-14","云原生安全与零信任架构","软考/（高级）系统架构设计师/2026-08-14",5643],["2026-08-14","信息系统安全管理（Information System Security Management）","软考/（高级）系统规划与管理师/2026-08-14",7129],["2026-08-13","信息系统工程监理与第三方独立性","软考/（中级）信息系统监理师/2026-08-13",2909],["2026-08-13","信息系统项目管理基础与三重约束","软考/（中级）信息系统管理工程师/2026-08-13",3724],["2026-08-13","项目范围管理与WBS分解","软考/（中级）系统集成项目管理工程师/2026-08-13",13392],["2026-08-13","项目资源管理与冲突管理","软考/（高级）信息系统项目管理师/2026-08-13",5444],["2026-08-13","数据库设计阶段与产物","软考/（高级）系统分析师/2026-08-13",3787],["2026-08-13","云原生应用架构与容器化","软考/（高级）系统架构设计师/2026-08-13",4960],["2026-08-13","信息技术服务连续性管理（ITSCM）","软考/（高级）系统规划与管理师/2026-08-13",6205],["2026-08-12","网络工程监理（综合布线系统）","软考/（中级）信息系统监理师/2026-08-12",2204],["2026-08-12","服务可用性计算与可靠性指标","软考/（中级）信息系统管理工程师/2026-08-12",2694],["2026-08-12","项目资源管理与团队组建","软考/（中级）系统集成项目管理工程师/2026-08-12",11240],["2026-08-12","项目质量管理与质量成本（COQ）","软考/（高级）信息系统项目管理师/2026-08-12",4055],["2026-08-12","系统分析师的角色定位与知识体系","软考/（高级）系统分析师/2026-08-12",3027],["2026-08-12","分布式系统一致性模型","软考/（高级）系统架构设计师/2026-08-12",4149],["2026-08-12","服务可用性管理（Availability Management）","软考/（高级）系统规划与管理师/2026-08-12",5100],["2026-08-11","信息安全管理体系ISMS","软考/（中级）信息系统管理工程师/2026-08-11",2363],["2026-08-11","项目成本管理与挣值分析EVM","软考/（中级）系统集成项目管理工程师/2026-08-11",12236],["2026-08-11","项目成本管理过程组与预算结构","软考/（高级）信息系统项目管理师/2026-08-11",5372],["2026-08-11","信息化项目验收与正式交付管理","软考/（高级）系统规划与管理师/2026-08-11",5513],["2026-08-10","需求分析阶段监理","软考/（中级）信息系统监理师/2026-08-10",2528],["2026-08-10","IT服务质量管理（QMS）深化","软考/（中级）信息系统管理工程师/2026-08-10",5415],["2026-08-10","项目立项管理与可行性研究","软考/（中级）系统集成项目管理工程师/2026-08-10",10983],["2026-08-10","信息系统战略规划与业务对齐","软考/（高级）系统分析师/2026-08-10",3868],["2026-08-10","云原生应用架构演进","软考/（高级）系统架构设计师/2026-08-10",4369],["2026-08-10","数字化转型背景下的IT服务管理再设计","软考/（高级）系统规划与管理师/2026-08-10",5740],["2026-08-07","信息系统工程监理概述","软考/（中级）信息系统监理师/2026-08-07",3161],["2026-08-07","IT服务持续改进（CSI）","软考/（中级）信息系统管理工程师/2026-08-07",4359],["2026-08-07","项目整合管理七过程与项目章程","软考/（中级）系统集成项目管理工程师/2026-08-07",11393],["2026-08-07","项目进度管理概述","软考/（高级）信息系统项目管理师/2026-08-07",2982],["2026-08-07","需求工程概述与生命周期","软考/（高级）系统分析师/2026-08-07",2845],["2026-08-07","混沌工程与韧性架构","软考/（高级）系统架构设计师/2026-08-07",4547],["2026-08-06","信息安全管理概述","软考/（中级）信息系统监理师/2026-08-06",3094],["2026-08-06","信息安全等级保护2.0","软考/（中级）信息系统管理工程师/2026-08-06",3575],["2026-08-06","项目沟通管理","软考/（中级）系统集成项目管理工程师/2026-08-06",4294],["2026-08-06","项目范围管理与范围基准","软考/（高级）信息系统项目管理师/2026-08-06",3215],["2026-08-06","论文写作定位与评分标准","软考/（高级）系统分析师/2026-08-06",3201],["2026-08-06","大数据处理架构（Lambda 与 Kappa）","软考/（高级）系统架构设计师/2026-08-06",3555],["2026-08-05","合同管理的基本原则","软考/（中级）信息系统监理师/2026-08-05",2292],["2026-08-05","服务可用性管理","软考/（中级）信息系统管理工程师/2026-08-05",2857],["2026-08-05","项目成本管理","软考/（中级）系统集成项目管理工程师/2026-08-05",3069],["2026-08-05","需求获取与需求分类","软考/（高级）信息系统项目管理师/2026-08-05",2870],["2026-08-05","需求获取与需求分析","软考/（高级）系统分析师/2026-08-05",3871],["2026-08-05","软件体系结构评估","软考/（高级）系统架构设计师/2026-08-05",3453],["2026-08-05","组织级项目管理与OPM3成熟度模型","软考/（高级）系统规划与管理师/2026-08-05",3998],["2026-08-04","信息系统工程验收条件","软考/（中级）信息系统监理师/2026-08-04",2191],["2026-08-04","服务级别管理与服务级别协议","软考/（中级）信息系统管理工程师/2026-08-04",4828],["2026-08-04","项目质量管理","软考/（中级）系统集成项目管理工程师/2026-08-04",4981],["2026-08-04","项目进度管理网络计算","软考/（高级）信息系统项目管理师/2026-08-04",3931],["2026-08-04","服务目录与服务级别管理","软考/（高级）系统分析师/2026-08-04",3955],["2026-08-04","嵌入式系统架构","软考/（高级）系统架构设计师/2026-08-04",7524],["2026-08-04","信息技术服务治理（IT Governance）","软考/（高级）系统规划与管理师/2026-08-04",3689],["2026-08-03","信息系统服务目录管理","软考/（中级）信息系统管理工程师/2026-08-03",5151],["2026-08-03","项目成本管理概述","软考/（中级）系统集成项目管理工程师/2026-08-03",3575],["2026-08-03","商业论证与项目治理再探","软考/（高级）信息系统项目管理师/2026-08-03",3702],["2026-08-03","系统规划与总体架构设计","软考/（高级）系统分析师/2026-08-03",3225],["2026-08-03","数据架构与数据治理","软考/（高级）系统架构设计师/2026-08-03",2145],["2026-08-03","IT服务质量管理（QMS）深化方法体系","软考/（高级）系统规划与管理师/2026-08-03",8402],["2026-07-31","工程变更的分类与分级管理","软考/（中级）信息系统监理师/2026-07-31",3065],["2026-07-31","IT服务持续改进（CSI）","软考/（中级）信息系统管理工程师/2026-07-31",2749],["2026-07-31","项目进度管理概述","软考/（中级）系统集成项目管理工程师/2026-07-31",2965],["2026-07-31","信息系统项目生命周期模型","软考/（高级）信息系统项目管理师/2026-07-31",3645],["2026-07-31","需求获取方法","软考/（高级）系统分析师/2026-07-31",3070],["2026-07-31","云原生应用架构十二要素","软考/（高级）系统架构设计师/2026-07-31",3105],["2026-07-31","信息技术应用创新（信创）与国产化替代规划","软考/（高级）系统规划与管理师/2026-07-31",4406],["2026-07-30","进度计划编制审核","软考/（中级）信息系统监理师/2026-07-30",2860],["2026-07-30","系统运维与ITSS","软考/（中级）信息系统管理工程师/2026-07-30",3661],["2026-07-30","项目成本管理过程","软考/（中级）系统集成项目管理工程师/2026-07-30",3763],["2026-07-30","网络安全应急响应体系","软考/（高级）信息系统项目管理师/2026-07-30",3662],["2026-07-30","软件测试层次","软考/（高级）系统分析师/2026-07-30",2050],["2026-07-30","架构评估中的权衡分析","软考/（高级）系统架构设计师/2026-07-30",2179],["2026-07-30","信息技术服务规划设计","软考/（高级）系统规划与管理师/2026-07-30",1921],["2026-07-29","工程变更的分类与依据","软考/（中级）信息系统监理师/2026-07-29",2730],["2026-07-29","IT治理与COBIT 2019框架","软考/（中级）信息系统管理工程师/2026-07-29",3124],["2026-07-29","项目范围管理概述","软考/（中级）系统集成项目管理工程师/2026-07-29",3138],["2026-07-29","信息系统项目合规管理","软考/（高级）信息系统项目管理师/2026-07-29",3508],["2026-07-29","数据建模与数据流分析","软考/（高级）系统分析师/2026-07-29",2064],["2026-07-29","事件驱动架构","软考/（高级）系统架构设计师/2026-07-29",2006],["2026-07-29","信息技术服务能力成熟度模型","软考/（高级）系统规划与管理师/2026-07-29",1626],["2026-07-28","合同履约检查","软考/（中级）信息系统监理师/2026-07-28",2607],["2026-07-28","信息化项目绩效评价与后评估","软考/（中级）信息系统管理工程师/2026-07-28",4080],["2026-07-28","大型复杂项目的分层治理","软考/（高级）信息系统项目管理师/2026-07-28",2675],["2026-07-28","以用户为中心的交互设计","软考/（高级）系统分析师/2026-07-28",3466],["2026-07-28","演进式架构","软考/（高级）系统架构设计师/2026-07-28",2106],["2026-07-28","信息化项目立项决策与多目标平衡","软考/（高级）系统规划与管理师/2026-07-28",4220],["2026-07-24","ITSM审核与认证（ISO 20000）","软考/（中级）信息系统管理工程师/2026-07-24",3999],["2026-07-24","项目质量管理的过程","软考/（中级）系统集成项目管理工程师/2026-07-24",2098],["2026-07-24","项目管理计划与基准体系","软考/（高级）信息系统项目管理师/2026-07-24",2513],["2026-07-24","业务规则与规则分类","软考/（高级）系统分析师/2026-07-24",3385],["2026-07-24","云原生架构与Kubernetes进阶","软考/（高级）系统架构设计师/2026-07-24",6921],["2026-07-23","监理进度控制总框架","软考/（中级）信息系统监理师/2026-07-23",4002],["2026-07-23","国产化替代与信创工程","软考/（中级）信息系统管理工程师/2026-07-23",3775],["2026-07-23","配置管理","软考/（中级）系统集成项目管理工程师/2026-07-23",3418],["2026-07-23","项目收益管理","软考/（高级）信息系统项目管理师/2026-07-23",3021],["2026-07-23","企业应用集成分层架构","软考/（高级）系统分析师/2026-07-23",2935],["2026-07-23","算力网络与东数西算","软考/（高级）系统架构设计师/2026-07-23",4509],["2026-07-23","信息技术服务管理体系（ITSMS）审核与认证","软考/（高级）系统规划与管理师/2026-07-23",4432],["2026-07-22","监理投资控制","软考/（中级）信息系统监理师/2026-07-22",3233],["2026-07-22","信息化标准体系与标准化管理","软考/（中级）信息系统管理工程师/2026-07-22",3193],["2026-07-22","信息系统生命周期四阶段","软考/（高级）信息系统项目管理师/2026-07-22",5272],["2026-07-22","系统安全基础与CIA三性","软考/（高级）系统分析师/2026-07-22",2946],["2026-07-22","数字孪生与元宇宙架构","软考/（高级）系统架构设计师/2026-07-22",5911],["2026-07-22","信息技术服务预算管理","软考/（高级）系统规划与管理师/2026-07-22",2842],["2026-07-21","监理质量控制","软考/（中级）信息系统监理师/2026-07-21",2871],["2026-07-21","信息系统战略规划四法（CSF/BSP/SST/价值链）","软考/（中级）信息系统管理工程师/2026-07-21",3535],["2026-07-21","项目组合管理PfM（Portfolio Management）治理","软考/（高级）信息系统项目管理师/2026-07-21",5465],["2026-07-21","企业应用集成","软考/（高级）系统分析师/2026-07-21",3027],["2026-07-21","云原生数据库与NewSQL演进","软考/（高级）系统架构设计师/2026-07-21",5412],["2026-07-21","IT治理成熟度评估模型","软考/（高级）系统规划与管理师/2026-07-21",4094],["2026-07-20","IT服务管理（ITSM）核心流程","软考/（中级）信息系统管理工程师/2026-07-20",2702],["2026-07-20","项目风险管理","软考/（中级）系统集成项目管理工程师/2026-07-20",2088],["2026-07-20","系统性能评价指标体系","软考/（高级）系统分析师/2026-07-20",2900],["2026-07-20","云原生安全与零信任架构","软考/（高级）系统架构设计师/2026-07-20",2797],["2026-07-20","TOGAF企业架构（EA）","软考/（高级）系统规划与管理师/2026-07-20",1176],["2026-07-17","专项方案审查与专家论证","软考/（中级）信息系统监理师/2026-07-17",2754],["2026-07-17","项目立项管理与可行性研究","软考/（中级）信息系统管理工程师/2026-07-17",3520],["2026-07-17","项目采购管理过程与采购合同","软考/（中级）系统集成项目管理工程师/2026-07-17",4140],["2026-07-17","项目变更控制与配置管理","软考/（高级）信息系统项目管理师/2026-07-17",5058],["2026-07-17","数据库设计三范式（3NF）","软考/（高级）系统分析师/2026-07-17",2429],["2026-07-17","云原生与Kubernetes容器编排","软考/（高级）系统架构设计师/2026-07-17",4654],["2026-07-17","信息化项目立项决策与可行性研究","软考/（高级）系统规划与管理师/2026-07-17",1825],["2026-07-16","质量控制点设置","软考/（中级）信息系统监理师/2026-07-16",2568],["2026-07-16","信息系统项目管理十大知识领域（PMBOK）","软考/（中级）信息系统管理工程师/2026-07-16",3402],["2026-07-16","项目沟通管理规划","软考/（中级）系统集成项目管理工程师/2026-07-16",4012],["2026-07-16","项目绩效评估与度量体系","软考/（高级）信息系统项目管理师/2026-07-16",3909],["2026-07-16","结构化分析方法（SA）","软考/（高级）系统分析师/2026-07-16",1965],["2026-07-16","云原生应用十二要素（The Twelve-Factor App）","软考/（高级）系统架构设计师/2026-07-16",4687],["2026-07-16","智能化IT服务的伦理边界与责任划分","软考/（高级）系统规划与管理师/2026-07-16",4214],["2026-07-15","信息系统工程合同管理","软考/（中级）信息系统监理师/2026-07-15",6350],["2026-07-15","变更管理（Change Management）","软考/（中级）信息系统管理工程师/2026-07-15",3032],["2026-07-15","项目风险管理全过程五过程组","软考/（中级）系统集成项目管理工程师/2026-07-15",2849],["2026-07-15","项目组合管理（PfM）五大过程组与战略对齐","软考/（高级）信息系统项目管理师/2026-07-15",3737],["2026-07-15","软件架构基础与架构视图","软考/（高级）系统分析师/2026-07-15",5724],["2026-07-15","微服务架构治理与Service Mesh","软考/（高级）系统架构设计师/2026-07-15",3051],["2026-07-15","大模型时代IT服务管理智能化转型","软考/（高级）系统规划与管理师/2026-07-15",5077],["2026-07-09","信息系统工程监理大纲","软考/（中级）信息系统监理师/2026-07-09",3166],["2026-07-09","IT服务运营管理（Service Operation）","软考/（中级）信息系统管理工程师/2026-07-09",3595],["2026-07-09","项目成本管理三过程与成本基准","软考/（中级）系统集成项目管理工程师/2026-07-09",2552],["2026-07-09","项目战略管理与战略地图","软考/（高级）信息系统项目管理师/2026-07-09",3453],["2026-07-09","需求工程基础与需求分类","软考/（高级）系统分析师/2026-07-09",4693],["2026-07-09","微服务架构（Microservices Architecture）","软考/（高级）系统架构设计师/2026-07-09",2075],["2026-07-09","IT治理（IT Governance）","软考/（高级）系统规划与管理师/2026-07-09",2891],["2026-07-08","信息系统工程招标投标监理","软考/（中级）信息系统监理师/2026-07-08",2458],["2026-07-08","信息系统服务管理框架（ITSM/ITIL/ISO 20000）","软考/（高级）信息系统项目管理师/2026-07-08",3632],["2026-07-08","数据库系统基础与三级模式","软考/（高级）系统分析师/2026-07-08",4342],["2026-07-08","架构设计原则","软考/（高级）系统架构设计师/2026-07-08",1777],["2026-07-08","信息化项目全面风险管理体系","软考/（高级）系统规划与管理师/2026-07-08",7592],["2026-07-07","信息系统工程监理的\"四控三管一协调\"","软考/（中级）信息系统监理师/2026-07-07",2048],["2026-07-07","IT治理与COBIT框架","软考/（中级）信息系统管理工程师/2026-07-07",2911],["2026-07-07","项目管理过程组与知识领域全景地图","软考/（中级）系统集成项目管理工程师/2026-07-07",3946],["2026-07-07","监理四大控制与三大目标","软考/（高级）信息系统项目管理师/2026-07-07",2991],["2026-07-07","软件架构风格","软考/（高级）系统分析师/2026-07-07",3662],["2026-07-07","软件架构风格","软考/（高级）系统架构设计师/2026-07-07",1368],["2026-07-07","IT服务营销与客户关系管理","软考/（高级）系统规划与管理师/2026-07-07",3345],["2026-07-03","信息系统工程监理的信息管理与知识沉淀","软考/（中级）信息系统监理师/2026-07-03",7182],["2026-07-03","业务流程管理（BPM）与流程再造（BPR）","软考/（中级）信息系统管理工程师/2026-07-03",4145],["2026-07-03","信息系统总体规划方法——诺兰阶段模型","软考/（中级）系统集成项目管理工程师/2026-07-03",3512],["2026-07-03","项目采购管理四过程","软考/（高级）信息系统项目管理师/2026-07-03",1891],["2026-07-03","计算机组成原理与体系结构","软考/（高级）系统分析师/2026-07-03",3405],["2026-07-03","云原生架构","软考/（高级）系统架构设计师/2026-07-03",1475],["2026-07-03","IT服务交付模式与外包策略选择","软考/（高级）系统规划与管理师/2026-07-03",4296],["2026-07-02","隐蔽工程验收监理","软考/（中级）信息系统监理师/2026-07-02",3829],["2026-07-02","网络安全协议（SSL/TLS/IPSec）","软考/（中级）信息系统管理工程师/2026-07-02",8227],["2026-07-02","敏捷估算与迭代规划","软考/（中级）系统集成项目管理工程师/2026-07-02",2823],["2026-07-02","人力资源管理六过程与ITTO体系","软考/（高级）信息系统项目管理师/2026-07-02",4512],["2026-07-02","网络体系结构分层模型","软考/（高级）系统分析师/2026-07-02",1637],["2026-07-02","Lambda架构","软考/（高级）系统架构设计师/2026-07-02",4607],["2026-07-02","服务运营监控四层架构","软考/（高级）系统规划与管理师/2026-07-02",3188],["2026-07-01","信息系统工程安全生产监理（深化）","软考/（中级）信息系统监理师/2026-07-01",7575],["2026-07-01","数据中心基础设施与绿色机房","软考/（中级）信息系统管理工程师/2026-07-01",7345],["2026-07-01","配置管理库与配置项识别","软考/（中级）系统集成项目管理工程师/2026-07-01",1937],["2026-07-01","风险识别工具矩阵","软考/（高级）信息系统项目管理师/2026-07-01",2363],["2026-07-01","大模型应用架构与RAG工程化","软考/（高级）系统分析师/2026-07-01",3490],["2026-07-01","企业应用集成（EAI）","软考/（高级）系统架构设计师/2026-07-01",5075],["2026-07-01","IT服务供应商关系管理深化——战略合作伙伴管理（SRM）","软考/（高级）系统规划与管理师/2026-07-01",12067],["2026-06-30","系统集成与软件工程监理","软考/（中级）信息系统监理师/2026-06-30",5517],["2026-06-30","信息系统战略规划与IT治理","软考/（中级）信息系统管理工程师/2026-06-30",8218],["2026-06-30","项目采购管理","软考/（中级）系统集成项目管理工程师/2026-06-30",1776],["2026-06-30","项目干系人管理四过程","软考/（高级）信息系统项目管理师/2026-06-30",4095],["2026-06-30","领域驱动设计（DDD）","软考/（高级）系统分析师/2026-06-30",2315],["2026-06-30","软件架构评估方法","软考/（高级）系统架构设计师/2026-06-30",1864],["2026-06-30","IT服务运营管理深化——服务级别管理SLA与三层协议体系","软考/（高级）系统规划与管理师/2026-06-30",9107],["2026-06-29","信息系统工程设计阶段监理","软考/（中级）信息系统监理师/2026-06-29",4973],["2026-06-29","面向服务架构","软考/（中级）系统集成项目管理工程师/2026-06-29",1696],["2026-06-29","项目集管理Program Management","软考/（高级）信息系统项目管理师/2026-06-29",7476],["2026-06-29","基于架构的软件开发方法","软考/（高级）系统架构设计师/2026-06-29",1566],["2026-06-26","信息系统工程监理相关法律法规体系","软考/（中级）信息系统监理师/2026-06-26",4514],["2026-06-26","信息化项目立项管理与可行性研究","软考/（中级）信息系统管理工程师/2026-06-26",7085],["2026-06-26","信息安全等级保护2.0（等保2.0）","软考/（中级）系统集成项目管理工程师/2026-06-26",5119],["2026-06-26","交付绩效域","软考/（高级）信息系统项目管理师/2026-06-26",5263],["2026-06-26","企业架构框架（TOGAF/Zachman/FEAF）","软考/（高级）系统分析师/2026-06-26",6205],["2026-06-26","软件过程改进与CMMI成熟度模型","软考/（高级）系统架构设计师/2026-06-26",11646],["2026-06-26","IT服务测量体系与度量方法","软考/（高级）系统规划与管理师/2026-06-26",4616],["2026-06-25","信息网络系统工程监理","软考/（中级）信息系统监理师/2026-06-25",7700],["2026-06-25","IT服务财务管理三子过程","软考/（中级）信息系统管理工程师/2026-06-25",8201],["2026-06-25","软件质量度量模型（McCall模型与ISO/IEC 25010）","软考/（中级）系统集成项目管理工程师/2026-06-25",5417],["2026-06-25","PMBOK第七版八大绩效域","软考/（高级）信息系统项目管理师/2026-06-25",4776],["2026-06-25","项目采购管理与合同类型","软考/（高级）系统分析师/2026-06-25",4657],["2026-06-25","信息安全体系与密码学","软考/（高级）系统架构设计师/2026-06-25",15115],["2026-06-24","监理会议制度","软考/（中级）信息系统监理师/2026-06-24",3765],["2026-06-24","数字化转型与智慧城市","软考/（中级）信息系统管理工程师/2026-06-24",6279],["2026-06-24","物联网（IoT）技术体系","软考/（中级）系统集成项目管理工程师/2026-06-24",4860],["2026-06-24","项目绩效评估方法体系","软考/（高级）信息系统项目管理师/2026-06-24",5157],["2026-06-24","系统可靠性工程与冗余设计","软考/（高级）系统分析师/2026-06-24",5373],["2026-06-24","UML统一建模语言与面向对象分析设计","软考/（高级）系统架构设计师/2026-06-24",11979],["2026-06-24","信息化项目立项与招投标管理","软考/（高级）系统规划与管理师/2026-06-24",8935],["2026-06-23","信息系统工程监理工程师职业道德与执业纪律","软考/（中级）信息系统监理师/2026-06-23",6098],["2026-06-23","IT服务财务管理（三子过程）","软考/（中级）信息系统管理工程师/2026-06-23",4884],["2026-06-23","信息系统工程监理体系","软考/（中级）系统集成项目管理工程师/2026-06-23",6052],["2026-06-23","软件需求获取与需求分析","软考/（高级）系统分析师/2026-06-23",8327],["2026-06-23","嵌入式系统架构与RTOS","软考/（高级）系统架构设计师/2026-06-23",12201],["2026-06-23","IT服务人员绩效管理与激励体系","软考/（高级）系统规划与管理师/2026-06-23",7253],["2026-06-22","信息系统工程招投标阶段监理","软考/（中级）信息系统监理师/2026-06-22",5734],["2026-06-22","信息化法律法规体系","软考/（中级）信息系统管理工程师/2026-06-22",7665],["2026-06-22","Scrum敏捷开发框架","软考/（中级）系统集成项目管理工程师/2026-06-22",6654],["2026-06-22","项目进度管理六过程与进度网络分析","软考/（高级）信息系统项目管理师/2026-06-22",7045],["2026-06-22","系统规划与可行性研究","软考/（高级）系统分析师/2026-06-22",5934],["2026-06-22","企业应用集成（EAI）与集成模式","软考/（高级）系统架构设计师/2026-06-22",14019],["2026-06-22","IT服务规划设计 — 从服务目录到服务方案","软考/（高级）系统规划与管理师/2026-06-22",6506],["2026-06-18","信息化工程监理规划","软考/（中级）信息系统监理师/2026-06-18",5393],["2026-06-18","信息安全管理体系（ISMS）","软考/（中级）信息系统管理工程师/2026-06-18",6095],["2026-06-18","项目范围管理六过程","软考/（中级）系统集成项目管理工程师/2026-06-18",2826],["2026-06-18","敏捷开发方法体系","软考/（高级）系统分析师/2026-06-18",5700],["2026-06-18","分布式系统核心理论","软考/（高级）系统架构设计师/2026-06-18",10396],["2026-06-18","IT服务运营管理综合框架（四要素协同）","软考/（高级）系统规划与管理师/2026-06-18",8114],["2026-06-16","信息系统工程知识产权保护监理","软考/（中级）信息系统监理师/2026-06-16",5041],["2026-06-16","软件测试方法与策略","软考/（中级）信息系统管理工程师/2026-06-16",6049],["2026-06-16","国家信息化体系与电子政务","软考/（中级）系统集成项目管理工程师/2026-06-16",3622],["2026-06-16","项目整合管理七过程与ITTO","软考/（高级）信息系统项目管理师/2026-06-16",5164],["2026-06-16","软件架构评估方法（ATAM/CBAM/SAAM）","软考/（高级）系统分析师/2026-06-16",3556],["2026-06-16","软件架构风格","软考/（高级）系统架构设计师/2026-06-16",10114],["2026-06-16","信息系统战略规划（ITSP）与业务战略对齐","软考/（高级）系统规划与管理师/2026-06-16",7388],["2026-06-12","TCP/IP协议族与常用协议","软考/（中级）信息系统管理工程师/2026-06-12",5542],["2026-06-12","项目经理的五种权力","软考/（中级）系统集成项目管理工程师/2026-06-12",3656],["2026-06-12","风险管理七过程与ITTO体系","软考/（高级）信息系统项目管理师/2026-06-12",4286],["2026-06-12","软件架构文档化与4+1视图模型","软考/（高级）系统分析师/2026-06-12",5984],["2026-06-12","信息系统战略规划方法论","软考/（高级）系统架构设计师/2026-06-12",6986],["2026-06-12","信息系统规划方法与框架","软考/（高级）系统规划与管理师/2026-06-12",6209],["2026-06-11","项目干系人管理监理","软考/（中级）信息系统监理师/2026-06-11",4485],["2026-06-11","UML统一建模语言","软考/（中级）信息系统管理工程师/2026-06-11",3720],["2026-06-11","范围蔓延与镀金","软考/（高级）信息系统项目管理师/2026-06-11",2936],["2026-06-11","操作系统进程管理与死锁","软考/（高级）系统分析师/2026-06-11",5960],["2026-06-11","领域驱动设计（DDD）战略设计","软考/（高级）系统架构设计师/2026-06-11",5651],["2026-06-10","信息化工程监理标准体系","软考/（中级）信息系统监理师/2026-06-10",5919],["2026-06-10","信息系统安全纵深（纵深防御体系）","软考/（中级）系统集成项目管理工程师/2026-06-10",5642],["2026-06-10","项目立项管理——财务评价四指标","软考/（高级）信息系统项目管理师/2026-06-10",4204],["2026-06-10","软件成本估算方法（COCOMO II）","软考/（高级）系统分析师/2026-06-10",4809],["2026-06-10","系统工程与系统之系统(SoS)","软考/（高级）系统架构设计师/2026-06-10",4591],["2026-06-10","IT服务连续性管理","软考/（高级）系统规划与管理师/2026-06-10",6316],["2026-06-09","挣值分析法（EVM）在监理投资控制中的应用","软考/（中级）信息系统监理师/2026-06-09",4894],["2026-06-09","操作系统存储管理——分页与分段","软考/（中级）信息系统管理工程师/2026-06-09",4152],["2026-06-09","中间件与构件技术","软考/（中级）系统集成项目管理工程师/2026-06-09",3531],["2026-06-09","软件测试四层次与三策略","软考/（高级）信息系统项目管理师/2026-06-09",3629],["2026-06-09","CMMI能力成熟度模型集成","软考/（高级）系统架构设计师/2026-06-09",6705],["2026-06-09","IT服务目录管理","软考/（高级）系统规划与管理师/2026-06-09",5976],["2026-06-08","监理规划与监理实施细则","软考/（中级）信息系统监理师/2026-06-08",4069],["2026-06-08","存储架构（DAS/NAS/SAN）","软考/（中级）信息系统管理工程师/2026-06-08",4727],["2026-06-08","软件测试方法（V模型映射）","软考/（中级）系统集成项目管理工程师/2026-06-08",5158],["2026-06-08","云计算服务模型与部署模式","软考/（高级）信息系统项目管理师/2026-06-08",3496],["2026-06-08","行为型设计模式","软考/（高级）系统分析师/2026-06-08",6140],["2026-06-08","ISO/IEC 42010 架构描述标准","软考/（高级）系统架构设计师/2026-06-08",5984],["2026-06-08","IT服务人员管理","软考/（高级）系统规划与管理师/2026-06-08",4304],["2026-06-05","网络计划技术与关键路径法（CPM）","软考/（中级）信息系统监理师/2026-06-05",4169],["2026-06-05","网络规划与IP地址划分","软考/（中级）信息系统管理工程师/2026-06-05",3248],["2026-06-05","PERT三点估算与持续时间估算","软考/（中级）系统集成项目管理工程师/2026-06-05",4430],["2026-06-05","结构型设计模式","软考/（高级）系统分析师/2026-06-05",4150],["2026-06-05","企业架构框架 TOGAF","软考/（高级）系统架构设计师/2026-06-05",4772],["2026-06-05","IT服务可用性管理","软考/（高级）系统规划与管理师/2026-06-05",2621],["2026-06-04","综合布线系统监理","软考/（中级）信息系统监理师/2026-06-04",2963],["2026-06-04","信息系统开发方法","软考/（中级）系统集成项目管理工程师/2026-06-04",4258],["2026-06-04","知识管理（显性知识与隐性知识）","软考/（高级）信息系统项目管理师/2026-06-04",3873],["2026-06-04","软件架构评估方法体系","软考/（高级）系统架构设计师/2026-06-04",6966],["2026-06-03","信息系统工程投资构成","软考/（中级）信息系统监理师/2026-06-03",2771],["2026-06-03","数据库范式与规范化设计","软考/（中级）信息系统管理工程师/2026-06-03",4276],["2026-06-03","自制与外购分析","软考/（中级）系统集成项目管理工程师/2026-06-03",3524],["2026-06-03","质量管理体系三层次","软考/（高级）信息系统项目管理师/2026-06-03",2693],["2026-06-03","用例建模与用例驱动开发","软考/（高级）系统分析师/2026-06-03",5016],["2026-06-03","构件技术与构件模型","软考/（高级）系统架构设计师/2026-06-03",5542],["2026-06-03","信息系统标准规范体系（ITSS/ISO 20000）","软考/（高级）系统规划与管理师/2026-06-03",4043],["2026-06-02","监理合同管理","软考/（中级）信息系统监理师/2026-06-02",5175],["2026-06-02","信息资源管理（IRM）","软考/（中级）信息系统管理工程师/2026-06-02",2773],["2026-06-02","成本估算方法","软考/（中级）系统集成项目管理工程师/2026-06-02",4459],["2026-06-02","敏捷宣言四象限","软考/（高级）信息系统项目管理师/2026-06-02",1615],["2026-06-02","系统规划与可行性研究","软考/（高级）系统分析师/2026-06-02",2218],["2026-06-02","信息技术服务生命周期","软考/（高级）系统规划与管理师/2026-06-02",3377],["2026-06-01","监理旁站与巡视制度","软考/（中级）信息系统监理师/2026-06-01",3295],["2026-06-01","信息系统评价与绩效管理","软考/（中级）信息系统管理工程师/2026-06-01",3122],["2026-06-01","项目进度控制（进度压缩技术）","软考/（中级）系统集成项目管理工程师/2026-06-01",3760],["2026-06-01","信息系统规划方法（ISP四大方法）","软考/（高级）信息系统项目管理师/2026-06-01",4086],["2026-06-01","软件体系结构描述语言（ADL）","软考/（高级）系统分析师/2026-06-01",4188],["2026-06-01","AI推理服务架构","软考/（高级）系统架构设计师/2026-06-01",4710],["2026-06-01","IT绩效管理与KPI体系","软考/（高级）系统规划与管理师/2026-06-01",4198],["2026-05-29","软件开发过程监理","软考/（中级）信息系统监理师/2026-05-29",5651],["2026-05-29","工作分解结构","软考/（中级）信息系统管理工程师/2026-05-29",3053],["2026-05-29","可行性研究（五维分析）","软考/（高级）信息系统项目管理师/2026-05-29",4165],["2026-05-29","软件过程改进与CMMI","软考/（高级）系统分析师/2026-05-29",4012],["2026-05-29","软件架构演化策略","软考/（高级）系统架构设计师/2026-05-29",5258],["2026-05-29","信息系统工程监理","软考/（高级）系统规划与管理师/2026-05-29",7479],["2026-05-28","监理法规与标准体系","软考/（中级）信息系统监理师/2026-05-28",5213],["2026-05-28","信息系统需求工程","软考/（中级）信息系统管理工程师/2026-05-28",2619],["2026-05-28","采购管理（采购方式与招投标流程）","软考/（中级）系统集成项目管理工程师/2026-05-28",3565],["2026-05-28","PERT三点估算与进度压缩","软考/（高级）信息系统项目管理师/2026-05-28",3053],["2026-05-28","软件可靠性工程","软考/（高级）系统分析师/2026-05-28",4153],["2026-05-28","行为型设计模式（上）：责任链、命令、观察者、策略","软考/（高级）系统架构设计师/2026-05-28",5409],["2026-05-28","IT服务风险管理","软考/（高级）系统规划与管理师/2026-05-28",7037],["2026-05-27","招投标阶段监理","软考/（中级）信息系统监理师/2026-05-27",2920],["2026-05-27","信息安全等级保护","软考/（中级）信息系统管理工程师/2026-05-27",2347],["2026-05-27","关键链法（CCM）","软考/（中级）系统集成项目管理工程师/2026-05-27",3174],["2026-05-27","项目组合管理","软考/（高级）信息系统项目管理师/2026-05-27",2967],["2026-05-27","数据流图（DFD）细化与平衡原则","软考/（高级）系统分析师/2026-05-27",3655],["2026-05-27","结构型设计模式","软考/（高级）系统架构设计师/2026-05-27",3700],["2026-05-27","IT服务财务管理","软考/（高级）系统规划与管理师/2026-05-27",6230],["2026-05-26","监理规划与监理实施细则","软考/（中级）信息系统监理师/2026-05-26",5173],["2026-05-26","变更管理","软考/（中级）信息系统管理工程师/2026-05-26",4468],["2026-05-26","干系人管理（权力/利益方格）","软考/（中级）系统集成项目管理工程师/2026-05-26",2210],["2026-05-26","采购文件类型","软考/（高级）信息系统项目管理师/2026-05-26",3101],["2026-05-26","软件架构风格与设计模式","软考/（高级）系统分析师/2026-05-26",5714],["2026-05-26","创建型设计模式（单例、工厂方法、抽象工厂、建造者、原型）","软考/（高级）系统架构设计师/2026-05-26",4074],["2026-05-26","配置管理与CMDB","软考/（高级）系统规划与管理师/2026-05-26",5549],["2026-05-25","进度控制管理","软考/（中级）信息系统监理师/2026-05-25",4974],["2026-05-25","信息系统规划方法","软考/（中级）信息系统管理工程师/2026-05-25",3882],["2026-05-25","项目整体变更控制","软考/（中级）系统集成项目管理工程师/2026-05-25",3319],["2026-05-25","关键路径法（CPM）","软考/（高级）信息系统项目管理师/2026-05-25",2544],["2026-05-25","模块化设计：内聚与耦合","软考/（高级）系统分析师/2026-05-25",4707],["2026-05-25","ABSD 基于架构的软件开发","软考/（高级）系统架构设计师/2026-05-25",3472],["2026-05-25","IT服务管理（ITSM）","软考/（高级）系统规划与管理师/2026-05-25",4443],["2026-05-22","信息系统监理","软考/（中级）信息系统监理师/2026-05-22",3411],["2026-05-22","RAID 磁盘阵列","软考/（中级）信息系统管理工程师/2026-05-22",2829],["2026-05-22","关键路径法（CPM）","软考/（中级）系统集成项目管理工程师/2026-05-22",2871],["2026-05-22","整体变更控制","软考/（高级）信息系统项目管理师/2026-05-22",2199],["2026-05-22","需求获取（Requirements Elicitation）","软考/（高级）系统分析师/2026-05-22",4360],["2026-05-22","软件架构风格","软考/（高级）系统架构设计师/2026-05-22",2472],["2026-05-22","信息系统规划（ISP）","软考/（高级）系统规划与管理师/2026-05-22",2551],["2026-05-21","冯·诺依曼体系结构","软考/（中级）信息系统管理工程师/2026-05-21",1998],["2026-05-21","范围基准","软考/（高级）信息系统项目管理师/2026-05-21",1298],["","分数拆解（目标）","软考/（中级）系统集成项目管理工程师/00-备考总控台",7502],["","专项突破 01 · 选择题基础卷","软考/（中级）系统集成项目管理工程师/01-专项突破-选择题基础卷",10679],["","挣值分析（EVM）三大基础值","软考/（中级）系统集成项目管理工程师/02-专项突破-EVM与CPM计算专项",10631]],"高性价比":[["","1. 不要早死","高性价比/01-不要早死",50057],["","2. 不要慢慢死","高性价比/02-不要慢慢死",46768],["","3. 不要浪费精力","高性价比/03-不要浪费精力",23475],["","4. 不要浪费时间","高性价比/04-不要浪费时间",13504],["","5. 不要浪费钱","高性价比/05-不要浪费钱",50544],["","6. 反面清单","高性价比/06-反面清单",45286],["","7. 没钱的时候怎么活","高性价比/07-没钱的时候怎么活",24282],["","8. 别把自己搭进去：法律与财产安全","高性价比/08-别把自己搭进去",57466],["","9. 普通人容易踩的法律红线","高性价比/09-普通人容易踩的法律红线",35469],["","10. 恋爱和结婚划不划算","高性价比/10-恋爱和结婚划不划算",20966],["","11. 程序员和技术人容易踩的红线","高性价比/11-程序员和技术人容易踩的红线",20478],["","12. 创业与做生意：别把家底赔进去","高性价比/12-创业与做生意",28364],["","13. 紧急情况：先做什么","高性价比/13-紧急情况",51580],["","14. 账号与信息安全","高性价比/14-账号与信息安全",7520],["","15. 租房与买房","高性价比/15-租房与买房",4927],["","16. 得了慢性病之后怎么活","高性价比/16-得了慢性病之后怎么活",8719],["","17. 家里有老人","高性价比/17-家里有老人",10717],["","18. 养孩子划不划算","高性价比/18-养孩子划不划算",2765],["","19. 在职、离职和工伤","高性价比/19-在职离职和工伤",18313],["","20. 刚出生的孩子怎么带","高性价比/20-刚出生的孩子怎么带",11842],["","21. 出国、旅行与境外安全","高性价比/21-出国旅行与境外安全",8926],["","22. 怎么放松：娱乐场所和减压","高性价比/22-怎么放松",8193],["","23. 学什么技能划算","高性价比/23-学什么技能划算",21983],["","24. 看病：怎么少花钱少走弯路","高性价比/24-看病",12690],["","25. 人走了以后要办什么","高性价比/25-人走了以后要办什么",8843],["","26. 做一个网站或平台：资质、备案和服务器","高性价比/26-做一个网站或平台",13574],["","27. 怀孕和生产：从发现怀孕到出院办证","高性价比/27-怀孕和生产",11573],["","28. 别为了外形把身体搞坏","高性价比/28-别为了外形把身体搞坏",9917],["","29. 遭遇重大打击之后","高性价比/29-遭遇重大打击之后",14117],["","30. 上学以后的孩子","高性价比/30-上学以后的孩子",22870],["","31. 十八岁之后有哪几条路","高性价比/31-十八岁之后有哪几条路",26510],["","32. 出国留学：身份、打工、保险和回国认证","高性价比/32-出国留学",8231],["","33. 残疾之后怎么活","高性价比/33-残疾之后怎么活",20125],["","34. 家里的常备药别吃出事","高性价比/34-家里的常备药别吃出事",12043]],"讲话稿":[["2026-12-29","在全市2027年春季农业生产准备暨农产品稳产保供推进会上的讲话","讲话稿/2026-12-29",3063],["2026-12-28","在全市科技人才和企业家队伍融合创新暨人才引领产业高质量发展工作会上的讲话","讲话稿/2026-12-28",2977],["2026-12-25","在全市国家网络身份认证公共服务推广应用暨政务服务身份认证提质专题推进会上的讲话","讲话稿/2026-12-25",3173],["2026-12-23","在全市2026年工作总结暨2027年目标任务誓师大会上的讲话","讲话稿/2026-12-23",3175],["2026-12-22","在全市电信网络诈骗案件涉案资金监管和预警劝阻工作调研座谈会上的讲话","讲话稿/2026-12-22",3274],["2026-12-21","在全市知识产权保护和品牌建设暨公平竞争环境优化专题推进会上的讲话","讲话稿/2026-12-21",3459],["2026-12-18","在全市城市生命线安全工程建设暨冬季运行保障专题推进会上的讲话","讲话稿/2026-12-18",3487],["2026-12-17","在全市秋冬季大气污染攻坚收官暨2027年空气质量持续改善工作部署会上的讲话","讲话稿/2026-12-17",2602],["2026-12-16","在全市经济普查数据质量提升暨普查成果转化应用调研座谈会上的讲话","讲话稿/2026-12-16",3110],["2026-12-15","在全市2027年冰雪季经济暨冬季文旅消费提振工作部署会上的讲话","讲话稿/2026-12-15",3475],["2026-12-14","在市委常委会（扩大）会议专题审议全市加快沈阳现代化都市圈建设暨区域协同发展工作时的讲话","讲话稿/2026-12-14",3428],["2026-12-11","在全市2027年安全生产工作开局部署暨冬季灾害防范应对暨春节前后复工复产安全检查动员会议上的讲话","讲话稿/2026-12-11",3542],["2026-12-10","在全市\"高效办成一件事\"改革提质增效暨政务服务增值化创新工作推进会上的讲话","讲话稿/2026-12-10",3462],["2026-12-09","在全市行政执法规范化建设暨法治政府建设专题推进会上的讲话","讲话稿/2026-12-09",3181],["2026-12-08","在全市2027年民生实事项目谋划和惠民政策精准推送工作部署会议上的讲话","讲话稿/2026-12-08",2983],["2026-12-07","在全市农村集体“三资”规范管理和闲置资源盘活暨2027年农村改革发展工作推进会上的讲话","讲话稿/2026-12-07",3372],["2026-12-04","在全市城市更新暨完整社区建设暨社区嵌入式服务设施补短板专题推进会上的讲话","讲话稿/2026-12-04",3435],["2026-12-03","在全市营商环境评价体系建设暨涉企诉求闭环办理调研座谈会上的讲话","讲话稿/2026-12-03",2196],["2026-12-02","在市委常委会（扩大）会议专题审议全市政府采购需求管理改革和财政资金绩效提升工作时的讲话","讲话稿/2026-12-02",3120],["2026-12-01","在全市岁末年初保供保稳和2027年一季度开局起步工作部署会议上的讲话","讲话稿/2026-12-01",3105],["2026-11-30","在全市2026年经济运行形势分析暨2027年工作思路谋划会议上的讲话","讲话稿/2026-11-30",3008],["2026-11-27","在全市高技能人才队伍建设暨人才服务提质增效推进会上的讲话","讲话稿/2026-11-27",2852],["2026-11-26","在市委常委会（扩大）会议专题审议全市“十五五”规划实施中期评估和2027年规划编制工作安排时的讲话","讲话稿/2026-11-26",3174],["2026-11-25","在全市重点项目建设成效总结表彰暨年末集中开工投产推进会上的讲话","讲话稿/2026-11-25",2466],["2026-11-24","在全市安全生产治本攻坚收官验收暨安全生产责任制年度考核警示教育大会上的讲话","讲话稿/2026-11-24",3010],["2026-11-23","在全市招标投标和政府采购全流程数字化监管暨规范市场秩序专题推进会上的讲话","讲话稿/2026-11-23",2451],["2026-11-20","在市委常委会（扩大）会议专题审议全市意识形态工作责任制落实和政务新媒体建设情况时的讲话","讲话稿/2026-11-20",2778],["2026-11-19","在全市年末正风肃纪暨干部选拔任用和评先评优工作廉洁风险防控大会上的讲话","讲话稿/2026-11-19",2951],["2026-11-18","在全市城市运行体征感知调度暨政务服务便民热线诉求办理质量调研座谈会上的讲话","讲话稿/2026-11-18",2929],["2026-11-17","在全市乡村全面振兴重点任务攻坚暨宜居宜业和美乡村建设推进会议上的讲话","讲话稿/2026-11-17",3126],["2026-11-16","在全市经济运行分析暨四季度政策加力扩效工作推进会议上的讲话","讲话稿/2026-11-16",3094],["2026-11-13","在全市人才工作暨“十五五”人才发展规划开局暨人才服务数字化平台深化推进会议上的讲话","讲话稿/2026-11-13",3182],["2026-11-12","在市委委务会暨“十五五”规划建议和二〇二七年工作思路审议会议上的讲话","讲话稿/2026-11-12",2991],["2026-11-11","在全市重点工作落实暨年度任务冲刺收官工作部署会上的讲话","讲话稿/2026-11-11",2361],["2026-11-10","在全市政务智能体暨数字人建设应用推广推进会议上的讲话","讲话稿/2026-11-10",2813],["2026-11-09","在全市数字化改革攻坚暨数据要素赋能高质量发展总结表彰大会上的讲话","讲话稿/2026-11-09",2866],["2026-11-06","在全市安全生产治本攻坚收官冲刺暨今冬明春重大风险防控会议上的讲话","讲话稿/2026-11-06",3246],["2026-11-04","在全市政务服务领域作风建设暨数字化场景廉洁风险防控工作大会上的讲话","讲话稿/2026-11-04",2840],["2026-11-03","在全市人工智能赋能政务服务暨数字政府创新应用调研座谈会上的讲话","讲话稿/2026-11-03",2531],["2026-11-02","在全市“数据要素×”行动暨公共数据资源授权运营工作推进会议上的讲话","讲话稿/2026-11-02",2766],["2026-10-30","在全市委党组会议暨“十五五”规划开局工作部署会议上的讲话","讲话稿/2026-10-30",2537],["2026-10-29","在全市安全生产治本攻坚暨重大事故隐患排查整治\"回头看\"工作推进会议上的讲话","讲话稿/2026-10-29",3145],["2026-10-28","在全市人才工作暨人才服务体系建设推进会议上的讲话","讲话稿/2026-10-28",2436],["2026-10-27","在全市经济运行分析暨重点项目建设调度会议上的讲话","讲话稿/2026-10-27",2779],["2026-10-26","在全市数字政府建设暨政务数字化转型调研座谈会上的讲话","讲话稿/2026-10-26",2903],["2026-10-23","在全市城乡融合发展暨乡村振兴工作推进会议上的讲话","讲话稿/2026-10-23",2748],["2026-10-22","在全市优化营商环境暨政务服务提质增效推进会议上的讲话","讲话稿/2026-10-22",2942],["2026-10-21","在全市前三季度工作总结表彰暨四季度攻坚动员大会上的讲话","讲话稿/2026-10-21",4271],["2026-10-20","在全市安全生产暨冬季消防安全工作部署会议上的讲话","讲话稿/2026-10-20",2286],["2026-10-17","在全市基层党建工作重点任务推进暨\"五好\"党支部创建工作交流会议上的讲话","讲话稿/2026-10-17",4368],["2026-10-16","在三季度经济运行分析暨四季度工作部署会议上的讲话","讲话稿/2026-10-16",3047],["2026-10-15","在全市数字政府建设暨政务数据共享工作推进会议上的讲话","讲话稿/2026-10-15",3365],["2026-10-13","在全市乡村振兴暨秋冬季农业农村工作推进会议上的讲话","讲话稿/2026-10-13",2613],["2026-10-12","在全市人才工作暨创新驱动发展推进会议上的讲话","讲话稿/2026-10-12",2224],["2026-10-10","在全市人才工作专题推进会议上的讲话","讲话稿/2026-10-10",3490],["2026-10-09","在全市党委会重点工作部署会议上的讲话","讲话稿/2026-10-09",2378],["2026-10-08","在全市党政领导干部数字素养与履职能力提升专题培训班上的讲话","讲话稿/2026-10-08",4153],["2026-09-24","在全市乡村振兴暨秋收秋种工作推进会议上的讲话","讲话稿/2026-09-24",3806],["2026-09-23","在全市经济运行分析暨四季度工作部署会议上的讲话","讲话稿/2026-09-23",3609],["2026-09-22","在全市安全生产暨秋冬季安全防范工作会议上的讲话","讲话稿/2026-09-22",1949],["2026-09-21","在全市政府系统党风廉政建设暨警示教育大会上的讲话","讲话稿/2026-09-21",1935],["2026-09-20","在全市数字政府建设专题调研座谈会上的讲话","讲话稿/2026-09-20",1643],["2026-09-18","在全市重点项目建设暨扩大有效投资专题推进会上的讲话","讲话稿/2026-09-18",1862],["2026-09-17","在全市防汛抢险总结表彰大会上的讲话","讲话稿/2026-09-17",1571],["2026-09-16","在全市冬季供暖保障暨民生实事工作部署会上的讲话","讲话稿/2026-09-16",1747],["2026-09-15","在市委常委会会议审议科技创新专项规划时的讲话","讲话稿/2026-09-15",1548],["2026-09-14","在全市三季度重点工作部署会上的讲话","讲话稿/2026-09-14",3470],["2026-09-10","在全市数字政府建设暨\"一网通办\"改革推进会议上的讲话","讲话稿/2026-09-10",3415],["2026-09-09","在全市三季度经济运行分析暨决战四季度动员部署会议上的讲话","讲话稿/2026-09-09",3764],["2026-09-08","在全市人才工作暨科技创新大会上的讲话","讲话稿/2026-09-08",4077],["2026-09-04","在全市秋季造林暨森林防火工作部署会议上的讲话","讲话稿/2026-09-04",3261],["2026-08-28","在全市三季度经济运行分析暨决战四季度动员部署会议上的讲话","讲话稿/2026-08-28",4873],["2026-08-26","在全市数字赋能营商环境优化工作专题推进会上的讲话","讲话稿/2026-08-26",1831],["2026-08-25","在全市2026年上半年工作总结暨下半年工作部署表彰大会上的讲话","讲话稿/2026-08-25",2523],["2026-08-21","在全市党风廉政建设暨警示教育大会上的讲话","讲话稿/2026-08-21",4415],["2026-08-20","在全市第三季度安全生产暨防汛防台风工作会议上的讲话","讲话稿/2026-08-20",3559],["2026-08-19","在全市人才工作会议暨人才服务数字化平台建设推进会上的讲话","讲话稿/2026-08-19",3267],["2026-08-17","在全市上半年经济运行分析会上的讲话","讲话稿/2026-08-17",2508],["2026-08-13","在全市人才工作座谈会上的讲话","讲话稿/2026-08-13",2459],["2026-08-12","在全市乡村振兴工作推进会上的讲话","讲话稿/2026-08-12",2136],["2026-08-11","在全市2026年上半年经济形势分析会上的讲话","讲话稿/2026-08-11",2949],["2026-08-07","在全市人才工作专题推进会上的讲话","讲话稿/2026-08-07",3302],["2026-08-06","在全市招商引资和项目建设秋季攻坚动员会上的讲话","讲话稿/2026-08-06",3470],["2026-08-05","在全市优化营商环境暨项目落地推进会上的讲话","讲话稿/2026-08-05",2986],["2026-08-04","在全市乡村振兴推进会上的讲话","讲话稿/2026-08-04",2460],["2026-08-03","在全市安全生产工作暨夏季防汛部署会议上的讲话","讲话稿/2026-08-03",3002],["2026-07-31","在全市人才工作推进会上的讲话","讲话稿/2026-07-31",3885],["2026-07-29","在全市七月份经济运行分析暨三季度攻坚推进会上的讲话","讲话稿/2026-07-29",3068],["2026-07-28","在全市人才工作高质量发展暨\"沈水英才\"计划深化推进会上的讲话","讲话稿/2026-07-28",5374],["2026-07-24","在全市巡视整改工作暨全面从严治党政治责任深化推进会上的讲话","讲话稿/2026-07-24",4721],["2026-07-23","在全市\"人工智能+\"行动暨数字经济高质量发展推进会上的讲话","讲话稿/2026-07-23",4402],["2026-07-21","在全市三季度经济工作稳进提质加压提速推进会上的讲话","讲话稿/2026-07-21",3490],["2026-07-20","在全市就业工作暨高校毕业生集中招聘服务推进会上的讲话","讲话稿/2026-07-20",4048],["2026-07-17","在全市先进制造业与现代服务业深度融合发展调研座谈会上的讲话","讲话稿/2026-07-17",3273],["2026-07-16","在全市深化文化体制改革暨文化强市建设推进会上的讲话","讲话稿/2026-07-16",4123],["2026-07-15","在全市巩固拓展脱贫攻坚成果同乡村振兴有效衔接暨秋粮增产农民增收推进会上的讲话","讲话稿/2026-07-15",4202],["2026-07-09","在全市深化\"放管服\"改革优化营商环境暨政务服务增值化改革推进会上的讲话","讲话稿/2026-07-09",3608],["2026-07-08","在全市生态环境质量持续改善暨污染防治攻坚战推进会上的讲话","讲话稿/2026-07-08",4990],["2026-07-07","在全市营商环境优化提升暨政务服务增值化改革专题推进会上的讲话","讲话稿/2026-07-07",4219],["2026-07-03","在全市上半年工作总结表彰暨下半年攻坚动员大会上的讲话","讲话稿/2026-07-03",3935],["2026-07-02","在全市三季度重点工作攻坚部署会上的讲话","讲话稿/2026-07-02",3416],["2026-07-01","在市委常委会（扩大）会议上的讲话","讲话稿/2026-07-01",2809],["2026-06-30","在全市乡村振兴\"双过半\"暨农村人居环境整治提升推进会上的讲话","讲话稿/2026-06-30",3554],["2026-06-29","在全市上半年经济运行分析暨“双过半”冲刺攻坚会上的讲话","讲话稿/2026-06-29",2473],["2026-06-26","在全市产才融合暨数字人才发展推进会上的讲话","讲话稿/2026-06-26",3471],["2026-06-25","在全市上半年安全生产工作总结暨下半年重点工作部署会议上的讲话","讲话稿/2026-06-25",3296],["2026-06-24","在全市党风廉政警示教育大会上的讲话","讲话稿/2026-06-24",3528],["2026-06-23","在全市数字经济与实体经济深度融合调研座谈会上的讲话","讲话稿/2026-06-23",2831],["2026-06-22","在全市招商引资暨重点项目建设专题推进会上的讲话","讲话稿/2026-06-22",2775],["2026-06-16","在全市人才工作暨\"人才强市\"战略深化推进会上的讲话","讲话稿/2026-06-16",2674],["2026-06-12","在全市夏季安全生产工作暨防汛抗旱部署会上的讲话","讲话稿/2026-06-12",2554],["2026-06-11","在全市党风廉政建设和反腐败工作半年推进会上的讲话","讲话稿/2026-06-11",3281],["2026-06-10","在全市新质生产力培育发展调研座谈会上的讲话","讲话稿/2026-06-10",2786],["2026-06-09","在全市深化\"放管服\"改革优化营商环境专题推进会上的讲话","讲话稿/2026-06-09",2558],["2026-06-08","在全市上半年工作总结表彰大会上的讲话","讲话稿/2026-06-08",2293],["2026-06-04","在全市二季度经济工作攻坚部署会上的讲话","讲话稿/2026-06-04",1755],["2026-06-03","在市委常委会（扩大）会议上的讲话","讲话稿/2026-06-03",4055],["2026-06-01","在全市乡村振兴重点工作推进会上的讲话","讲话稿/2026-06-01",2915],["2026-05-29","在全市上半年经济运行分析会上的讲话","讲话稿/2026-05-29",2531],["2026-05-28","在全市人才工作高质量发展推进会上的讲话","讲话稿/2026-05-28",2067],["2026-05-27","在全市安全生产工作会议暨\"安全生产月\"动员部署会上的讲话","讲话稿/2026-05-27",3833],["2026-05-26","在全市党风廉政建设和反腐败工作推进会上的讲话","讲话稿/2026-05-26",2494],["2026-05-25","在全市基层治理现代化调研座谈会上的讲话","讲话稿/2026-05-25",2406],["2026-05-22","在全市数字政府建设专题推进会上的讲话","讲话稿/2026-05-22",2699],["2026-05-21","在全市\"比学赶超、争先进位\"总结表彰大会上的讲话","讲话稿/2026-05-21",2903]],"申论":[["2026-12-30","申论每日一练 · 12月30日","申论/2026-12-30",2233],["2026-12-29","申论每日一练 · 12月29日","申论/2026-12-29",2238],["2026-12-28","申论每日一练 · 12月28日","申论/2026-12-28",2239],["2026-12-25","申论每日一练 · 12月25日","申论/2026-12-25",2302],["2026-12-23","申论每日一练 · 12月23日","申论/2026-12-23",2182],["2026-12-22","申论每日一练 · 12月22日","申论/2026-12-22",2283],["2026-12-21","申论每日一练 · 12月21日","申论/2026-12-21",2243],["2026-12-18","申论每日一练 · 12月18日","申论/2026-12-18",2359],["2026-12-17","申论每日一练 · 12月17日","申论/2026-12-17",2238],["2026-12-16","申论每日一练 · 12月16日","申论/2026-12-16",2233],["2026-12-15","申论每日一练 · 12月15日","申论/2026-12-15",2318],["2026-12-14","申论每日一练 · 12月14日","申论/2026-12-14",2034],["2026-12-11","申论每日一练 · 12月11日","申论/2026-12-11",2363],["2026-12-10","申论每日一练 · 12月10日","申论/2026-12-10",3017],["2026-12-09","申论每日一练 · 12月9日","申论/2026-12-09",2313],["2026-12-08","申论每日一练 · 12月8日","申论/2026-12-08",2154],["2026-12-07","申论每日一练 · 12月7日","申论/2026-12-07",2390],["2026-12-04","申论每日一练 · 12月4日","申论/2026-12-04",2346],["2026-12-03","申论每日一练 · 12月3日","申论/2026-12-03",2395],["2026-12-02","申论每日一练 · 12月2日","申论/2026-12-02",2357],["2026-12-01","申论每日一练 · 12月1日","申论/2026-12-01",2294],["2026-11-30","申论每日一练 · 11月30日","申论/2026-11-30",2030],["2026-11-27","申论每日一练 · 11月27日","申论/2026-11-27",2168],["2026-11-26","申论每日一练 · 11月26日","申论/2026-11-26",2259],["2026-11-25","申论每日一练 · 11月25日","申论/2026-11-25",2250],["2026-11-24","申论每日一练 · 11月24日","申论/2026-11-24",2426],["2026-11-23","申论每日一练 · 11月23日","申论/2026-11-23",2178],["2026-11-20","申论每日一练 · 11月20日","申论/2026-11-20",1920],["2026-11-19","申论每日一练 · 11月19日","申论/2026-11-19",2092],["2026-11-18","申论每日一练 · 11月18日","申论/2026-11-18",2287],["2026-11-17","申论每日一练 · 11月17日","申论/2026-11-17",2124],["2026-11-16","申论每日一练 · 11月16日","申论/2026-11-16",2036],["2026-11-13","申论每日一练 · 11月13日","申论/2026-11-13",2262],["2026-11-12","申论每日一练 · 11月12日","申论/2026-11-12",2223],["2026-11-11","申论每日一练 · 11月11日","申论/2026-11-11",2323],["2026-11-10","申论每日一练 · 11月10日","申论/2026-11-10",2223],["2026-11-09","申论每日一练 · 11月9日","申论/2026-11-09",2055],["2026-11-06","申论每日一练 · 11月6日","申论/2026-11-06",2039],["2026-11-04","申论每日一练 · 11月4日","申论/2026-11-04",2046],["2026-11-03","申论每日一练 · 11月3日","申论/2026-11-03",2386],["2026-11-02","申论每日一练 · 11月2日","申论/2026-11-02",2394],["2026-10-30","申论每日一练 · 10月30日","申论/2026-10-30",2443],["2026-10-29","申论每日一练 · 10月29日","申论/2026-10-29",1929],["2026-10-28","申论每日一练 · 10月28日","申论/2026-10-28",2880],["2026-10-27","申论每日一练 · 10月27日","申论/2026-10-27",3098],["2026-10-26","申论每日一练 · 10月26日","申论/2026-10-26",2421],["2026-10-23","申论每日一练 · 10月23日","申论/2026-10-23",3019],["2026-10-22","申论每日一练 · 10月22日","申论/2026-10-22",2885],["2026-10-21","申论每日一练 · 10月21日","申论/2026-10-21",2621],["2026-10-19","申论每日一练 · 10月19日","申论/2026-10-19",2259],["2026-10-17","申论每日一练 · 10月17日","申论/2026-10-17",2926],["2026-10-16","申论每日一练 · 10月16日","申论/2026-10-16",2666],["2026-10-15","申论每日一练 · 10月15日","申论/2026-10-15",3183],["2026-10-13","申论每日一练 · 10月13日","申论/2026-10-13",2269],["2026-10-12","申论每日一练 · 10月12日","申论/2026-10-12",2873],["2026-10-10","申论每日一练 · 10月10日","申论/2026-10-10",2843],["2026-10-08","申论每日一练 · 10月8日","申论/2026-10-08",2487],["2026-09-24","申论每日一练 · 9月24日","申论/2026-09-24",2413],["2026-09-23","申论每日一练 · 9月23日","申论/2026-09-23",2380],["2026-09-22","申论每日一练 · 9月22日","申论/2026-09-22",1875],["2026-09-21","申论每日一练 · 9月21日","申论/2026-09-21",1883],["2026-09-20","申论每日一练 · 9月20日","申论/2026-09-20",1755],["2026-09-18","申论每日一练 · 9月18日","申论/2026-09-18",2129],["2026-09-17","申论每日一练 · 9月17日","申论/2026-09-17",1741],["2026-09-16","申论每日一练 · 9月16日","申论/2026-09-16",1797],["2026-09-15","申论每日一练 · 9月15日","申论/2026-09-15",1745],["2026-09-14","申论每日一练 · 9月14日","申论/2026-09-14",2798],["2026-09-09","申论每日一练 · 9月9日","申论/2026-09-09",2919],["2026-09-08","申论每日一练 · 9月8日","申论/2026-09-08",2862],["2026-09-04","申论每日一练 · 9月4日","申论/2026-09-04",2313],["2026-08-28","申论每日一练 · 8月28日","申论/2026-08-28",2305],["2026-08-26","申论每日一练 · 8月26日","申论/2026-08-26",2577],["2026-08-25","申论每日一练 · 8月25日","申论/2026-08-25",2656],["2026-08-20","申论每日一练 · 8月20日","申论/2026-08-20",2392],["2026-08-19","申论每日一练 · 8月19日","申论/2026-08-19",2230],["2026-08-18","申论每日一练 · 8月18日","申论/2026-08-18",2285],["2026-08-17","申论每日一练 · 8月17日","申论/2026-08-17",2005],["2026-08-14","申论每日一练 · 8月14日","申论/2026-08-14",2231],["2026-08-13","申论每日一练 · 8月13日","申论/2026-08-13",2417],["2026-08-12","申论每日一练 · 8月12日","申论/2026-08-12",2460],["2026-08-10","申论每日一练 · 8月10日","申论/2026-08-10",2223],["2026-08-07","申论每日一练 · 8月7日","申论/2026-08-07",2261],["2026-08-06","申论每日一练 · 8月6日","申论/2026-08-06",2048],["2026-08-05","申论每日一练 · 8月5日","申论/2026-08-05",2069],["2026-08-04","申论每日一练 · 8月4日","申论/2026-08-04",1930],["2026-08-03","申论每日一练 · 8月3日","申论/2026-08-03",2438],["2026-07-31","申论每日一练 · 7月31日","申论/2026-07-31",2076],["2026-07-30","申论每日一练 · 7月30日","申论/2026-07-30",1903],["2026-07-29","申论每日一练 · 7月29日","申论/2026-07-29",2411],["2026-07-28","申论每日一练 · 7月28日","申论/2026-07-28",2400],["2026-07-24","申论每日一练 · 7月24日","申论/2026-07-24",2948],["2026-07-22","申论每日一练 · 7月22日","申论/2026-07-22",2831],["2026-07-17","申论每日一练 · 7月17日","申论/2026-07-17",2474],["2026-07-16","申论每日一练 · 7月16日","申论/2026-07-16",1962],["2026-07-15","申论每日一练 · 7月15日","申论/2026-07-15",2202],["2026-07-09","申论每日一练 · 7月9日","申论/2026-07-09",2562],["2026-07-08","申论每日一练 · 7月8日","申论/2026-07-08",2282],["2026-07-07","申论每日一练 · 7月7日","申论/2026-07-07",1924],["2026-07-03","申论每日一练 · 7月3日","申论/2026-07-03",2013],["2026-07-02","申论每日一练 · 7月2日","申论/2026-07-02",2031],["2026-07-01","申论每日一练 · 7月1日","申论/2026-07-01",2298],["2026-06-30","申论每日一练 · 6月30日","申论/2026-06-30",2110],["2026-06-29","申论每日一练 · 6月29日","申论/2026-06-29",1862],["2026-06-26","申论每日一练 · 6月26日","申论/2026-06-26",2166],["2026-06-25","申论每日一练 · 6月25日","申论/2026-06-25",2790],["2026-06-24","申论每日一练 · 6月24日","申论/2026-06-24",2431],["2026-06-23","申论每日一练 · 6月23日","申论/2026-06-23",2096],["2026-06-22","申论每日一练 · 6月22日","申论/2026-06-22",2458],["2026-06-16","申论每日一练 · 6月16日","申论/2026-06-16",2396],["2026-06-12","申论每日一练 · 6月12日","申论/2026-06-12",2158],["2026-06-10","申论每日一练 · 6月10日","申论/2026-06-10",2281],["2026-06-09","申论每日一练 · 6月9日","申论/2026-06-09",2040],["2026-06-08","申论每日一练 · 6月8日","申论/2026-06-08",1741],["2026-06-05","申论每日一练 · 6月5日","申论/2026-06-05",2310],["2026-06-03","申论每日一练 · 6月3日","申论/2026-06-03",1986],["2026-06-02","申论每日一练 · 6月2日","申论/2026-06-02",2339],["2026-06-01","申论每日一练 · 6月1日","申论/2026-06-01",2278],["2026-05-29","申论每日一练 · 5月29日","申论/2026-05-29",2147],["2026-05-28","申论每日一练 · 5月28日","申论/2026-05-28",2232],["2026-05-27","申论每日一练 · 5月27日","申论/2026-05-27",2569],["2026-05-26","申论每日一练 · 5月26日","申论/2026-05-26",1974],["2026-05-25","申论每日一练 · 5月25日","申论/2026-05-25",2236],["2026-05-22","申论每日一练 · 5月22日","申论/2026-05-22",2115]],"寓言故事":[["2026-12-30","铁匠铺的三册手录","寓言故事/2026-12-30",3858],["2026-12-29","白鹭渡的两张帖","寓言故事/2026-12-29",7131],["2026-12-28","五家誊录铺","寓言故事/2026-12-28",4680],["2026-12-25","窑变的碗","寓言故事/2026-12-25",5086],["2026-12-23","铸犁村的三口井","寓言故事/2026-12-23",3873],["2026-12-22","潭底那口铜钟","寓言故事/2026-12-22",7315],["2026-12-21","雾夜的三块提闸牌","寓言故事/2026-12-21",5453],["2026-12-18","同响的井","寓言故事/2026-12-18",5954],["2026-12-17","翻不过的那道岭","寓言故事/2026-12-17",4896],["2026-12-16","深坑里的八盏灯","寓言故事/2026-12-16",5108],["2026-12-15","记名板","寓言故事/2026-12-15",4150],["2026-12-14","雾临城的半干凭单","寓言故事/2026-12-14",5790],["2026-12-11","临河城的记事馆","寓言故事/2026-12-11",4548],["2026-12-10","哑印","寓言故事/2026-12-10",3463],["2026-12-09","枣林祠堂的一文钱","寓言故事/2026-12-09",5536],["2026-12-08","晒场上的三台筛","寓言故事/2026-12-08",5493],["2026-12-07","石雁渡口的册房","寓言故事/2026-12-07",4622],["2026-12-04","守灯楼","寓言故事/2026-12-04",3675],["2026-12-03","涡口关的铜钱","寓言故事/2026-12-03",4955],["2026-12-02","祠堂里的三盏灯","寓言故事/2026-12-02",4302],["2026-12-01","鱼市的封条","寓言故事/2026-12-01",4541],["2026-11-30","五寨的\"能\"字条","寓言故事/2026-11-30",3586],["2026-11-27","会走路的种袋","寓言故事/2026-11-27",3313],["2026-11-26","切了九遍的水牌","寓言故事/2026-11-26",4114],["2026-11-25","雾林里的獾","寓言故事/2026-11-25",5032],["2026-11-24","杏子沟的果课","寓言故事/2026-11-24",4679],["2026-11-23","十二本抄账","寓言故事/2026-11-23",4333],["2026-11-20","结绳村的手腕","寓言故事/2026-11-20",5364],["2026-11-19","盐田的六角","寓言故事/2026-11-19",4265],["2026-11-18","独木桥关的捆法","寓言故事/2026-11-18",5613],["2026-11-17","分水记","寓言故事/2026-11-17",4205],["2026-11-16","七营的火漆","寓言故事/2026-11-16",4321],["2026-11-13","三寸规矩","寓言故事/2026-11-13",4398],["2026-11-12","闸房里的守夜人","寓言故事/2026-11-12",3732],["2026-11-11","南渠村的公仓","寓言故事/2026-11-11",3934],["2026-11-10","南滩的蟹地","寓言故事/2026-11-10",4467],["2026-11-09","两支商队的路账","寓言故事/2026-11-09",4482],["2026-11-06","两部经","寓言故事/2026-11-06",4952],["2026-11-04","驿路上的最后一里","寓言故事/2026-11-04",5842],["2026-11-03","南窑的碗","寓言故事/2026-11-03",5589],["2026-11-02","钱庄封账的那一夜","寓言故事/2026-11-02",4631],["2026-10-30","深谷里的鹿角","寓言故事/2026-10-30",3670],["2026-10-29","白一针的抹字铺","寓言故事/2026-10-29",5133],["2026-10-28","报事楼的余数","寓言故事/2026-10-28",6096],["2026-10-27","磨坊主的三个儿子","寓言故事/2026-10-27",6799],["2026-10-26","三村驿路上的木戳","寓言故事/2026-10-26",5090],["2026-10-23","三袋麦子与磨坊规矩","寓言故事/2026-10-23",6096],["2026-10-22","只会往前走的骡子","寓言故事/2026-10-22",4158],["2026-10-21","石片上的软刻痕","寓言故事/2026-10-21",4173],["2026-10-20","七月的谶语","寓言故事/2026-10-20",4087],["2026-10-19","饭堂里那块\"试吃布\"","寓言故事/2026-10-19",3542],["2026-10-17","县衙里的两份账","寓言故事/2026-10-17",3225],["2026-10-16","饥饿村的合坟工","寓言故事/2026-10-16",4443],["2026-10-15","酒窝雪山的酒窝","寓言故事/2026-10-15",2777],["2026-10-13","山谷两色旗","寓言故事/2026-10-13",3812],["2026-10-12","黑名单客栈的七张签","寓言故事/2026-10-12",3333],["2026-10-11","渔村老妪的鱼汤秘方","寓言故事/2026-10-11",4288],["2026-10-10","两座钟","寓言故事/2026-10-10",3500]],"视频文案":[["2026-12-30","一树叶子落完，才肯把天空让出来。","视频文案/2026-12-30",778],["2026-12-29","有些人走了以后，炕头还留着一点温度。","视频文案/2026-12-29",773],["2026-12-28","有些人走了，画布上还留着他没画完的那一半。","视频文案/2026-12-28",736],["2026-12-25","有些力量不声不响，却能把半条山谷的灯点亮。","视频文案/2026-12-25",896],["2026-12-23","有些名字刻在石头上，是因为没人敢念出来。","视频文案/2026-12-23",798],["2026-12-22","有些气味要在风里晾很久，才记得住谁来过。","视频文案/2026-12-22",810],["2026-12-21","有些告别是烧在火里的，闻得到，来不及说。","视频文案/2026-12-21",865],["2026-12-18","有些话说得太轻，是怕碰碎了什么。","视频文案/2026-12-18",785],["2026-12-17","有些白，是要先把黑嚼碎了，才慢慢熬出来的。","视频文案/2026-12-17",681],["2026-12-16","有些温度只有烧到最烫的时候，才能慢慢交出去。","视频文案/2026-12-16",704],["2026-12-15","有些沙是被水一点点淘出来的，像有些人是被岁月慢慢磨出来的。","视频文案/2026-12-15",640],["2026-12-11","有些告别没有声音，只是从此再没人问起。","视频文案/2026-12-11",755],["2026-12-10","有些话当年说不出口，后来就变成了一生的沉默。","视频文案/2026-12-10",823],["2026-12-09","所有被风吹散的东西，最后都会落在更合适的地方。","视频文案/2026-12-09",756],["2026-12-08","有些地方，你走一次，荒凉就记你一辈子。","视频文案/2026-12-08",729],["2026-12-07","被留下来的那些，都是你不敢丢的。","视频文案/2026-12-07",673],["2026-12-04","有些光，是为了照亮别人走的那段路。","视频文案/2026-12-04",761],["2026-12-03","有些甜，是熬到最后一口气才留下来的。","视频文案/2026-12-03",617],["2026-12-02","有些温度，是要自己一点点生起来的。","视频文案/2026-12-02",718],["2026-12-01","时间不是被谁偷走的，它只是换了一种方式，留在我们身上。","视频文案/2026-12-01",761],["2026-11-30","后来才明白，有些路只能一个人走，但走过之后，你会成为那个值得被自己爱的人。","视频文案/2026-11-30",729],["2026-11-27","转了一圈又一圈，日子就这样被磨成了细的。","视频文案/2026-11-27",640],["2026-11-26","有些告别，是土地先开的口。","视频文案/2026-11-26",544],["2026-11-25","有些旧物，是拿命换来的，所以舍不得扔。","视频文案/2026-11-25",816],["2026-11-24","有些人走了很远，才终于走到你心里。","视频文案/2026-11-24",906],["2026-11-23","有些话我们练了十年，也没敢在灯亮的时候说完。","视频文案/2026-11-23",854],["2026-11-20","有些话写在纸上，就比说出口更勇敢。","视频文案/2026-11-20",758],["2026-11-19","有些人只陪你走过一段路，却把一生都还给了那段风。","视频文案/2026-11-19",538],["2026-11-18","有些告别没有声音，像木梳梳过头发，落下去了就不说了。","视频文案/2026-11-18",838],["2026-11-17","有些酸，是岁月慢慢酿出来的，急不得。","视频文案/2026-11-17",761],["2026-11-16","潮水退去的时候，才知道沙滩上藏了多少故事。","视频文案/2026-11-16",721],["2026-11-13","有些话只能对着一盏旧香炉说，说完就散在风里。","视频文案/2026-11-13",629],["2026-11-12","旧的东西会碎，可缝过它的人记得那道裂纹。","视频文案/2026-11-12",574],["2026-11-11","有些告别是无声的，像雪落在雪上。","视频文案/2026-11-11",776],["2026-11-10","有些告别没有地址，只剩一个再也不会响的号码。","视频文案/2026-11-10",779],["2026-11-09","有些人走了，位置却还替你留着。","视频文案/2026-11-09",734],["2026-11-06","有些花，是替还没说出口的话，先开在了枝头。","视频文案/2026-11-06",716],["2026-11-04","有些旧账，早就没人来算了。","视频文案/2026-11-04",693],["2026-11-03","有些话说不出口，就让手替你说出来。","视频文案/2026-11-03",669],["2026-11-02","粮食不会说谎，晒过太阳的才叫日子。","视频文案/2026-11-02",634],["2026-10-30","悬在半空的那几分钟，是一天里唯一不用假装坚强的时候。","视频文案/2026-10-30",762],["2026-10-29","有些告别不需要台词，转身的时候，风已经替你说完了。","视频文案/2026-10-29",787],["2026-10-28","有些话不必说出口，留在心里，也是一种温柔。","视频文案/2026-10-28",600],["2026-10-27","有些告别不吵，只是把门轻轻带上，然后走得很远。","视频文案/2026-10-27",612],["2026-10-26","天亮得越来越晚，我们却还是起得越来越早。","视频文案/2026-10-26",658],["2026-10-23","有些路不是为了走到头，是为了证明我们一起走过。","视频文案/2026-10-23",580],["2026-10-22","冬天最暖的，是有人替你守着炉火。","视频文案/2026-10-22",543],["2026-10-21","最痛的告别，是我们笑着说再见。","视频文案/2026-10-21",769],["2026-10-20","真正放下，是你不再翻看旧聊天记录。","视频文案/2026-10-20",622],["2026-10-19","所谓成长，是终于愿意把心事说给陌生人听。","视频文案/2026-10-19",595],["2026-10-17","孤独的人有他自己的海，深到连月光都沉不下去。","视频文案/2026-10-17",615],["2026-10-16","成熟，是学会把哭声调成静音。","视频文案/2026-10-16",525],["2026-10-15","你以为的永远，不过是一场迟到的散席。","视频文案/2026-10-15",463],["2026-10-13","有些路，注定只能一个人走完才算抵达。","视频文案/2026-10-13",538],["2026-10-12","你曾来过，便是我四季里最温柔的注脚。","视频文案/2026-10-12",524],["2026-10-10","山不说话，却教人学会沉默的力量。","视频文案/2026-10-10",508],["2026-10-09","总有一段旋律，让你想起一个再也不会回来的人。","视频文案/2026-10-09",538],["2026-10-08","书页间的灰尘，是有些故事终于肯睡下了。","视频文案/2026-10-08",714],["2026-09-24","凌晨四点的便利店，灯比思念更懂坚持。","视频文案/2026-09-24",672],["2026-09-23","雪落的时候，最安静的人最先听见。","视频文案/2026-09-23",605],["2026-09-22","旧照片不会褪色，是我们再也回不去那个下午。","视频文案/2026-09-22",553],["2026-09-21","最怂的瞬间，是把已读不回当作默契。","视频文案/2026-09-21",1073],["2026-09-20","最舍不得删的，是那句没发出去的晚安。","视频文案/2026-09-20",996],["2026-09-18","最心酸的，是我学会了把思念说成问候。","视频文案/2026-09-18",1005],["2026-09-17","最怕的，是重逢时我们都成了彼此的故人。","视频文案/2026-09-17",954],["2026-09-16","真正离开的那次，关门声最轻。","视频文案/2026-09-16",920],["2026-09-15","有些人从你的全世界路过，只是为了告诉你什么叫曾经拥有。","视频文案/2026-09-15",866],["2026-09-14","有些人注定是你生命里的过客，却教会你整段旅途。","视频文案/2026-09-14",764],["2026-09-11","真正放下一个人，是不再偷偷搜他的名字。","视频文案/2026-09-11",725],["2026-09-10","最体面的告别，是不动声色地转身。","视频文案/2026-09-10",677],["2026-09-09","你最舍不得的，往往是最初让你心动的。","视频文案/2026-09-09",631],["2026-09-08","有些人走进你的故事，只是为了给你上一课。","视频文案/2026-09-08",612],["2026-09-04","有些人教会你成长，却不陪你走到终点。","视频文案/2026-09-04",566],["2026-08-28","漫长的告别，比沉默更让人疲惫。","视频文案/2026-08-28",501],["2026-08-26","我们最怕的，从来不是失去，而是从未真正拥有过。","视频文案/2026-08-26",533],["2026-08-25","那年夏天的蝉鸣，比你的告别更响亮。","视频文案/2026-08-25",440],["2026-08-21","我们都在等一个永远不会回头的人。","视频文案/2026-08-21",498],["2026-08-20","有些人教会你原谅，却不打算回来。","视频文案/2026-08-20",487],["2026-08-19","你送我的那盏灯，我已经替它熄了。","视频文案/2026-08-19",634],["2026-08-18","孤独不是没有人陪，而是心里住着一个再也见不到的人。","视频文案/2026-08-18",734],["2026-08-17","有些人的出现，只是为了让你学会告别。","视频文案/2026-08-17",548]],"其他":[["","电子资源","电子资源",825],["","docsify 使用指南","示例/使用指南",305],["","高性价比 · 活着指南","高性价比",1006]]}},"monthly":[{"m":"05","v":56},{"m":"06","v":149},{"m":"07","v":148},{"m":"08","v":156},{"m":"09","v":145},{"m":"10","v":191},{"m":"11","v":179},{"m":"12","v":131}],"daily":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,3,9,0,0,9,9,9,9,8,0,0,9,7,9,5,7,0,0,9,8,8,6,8,0,0,0,9,0,6,0,0,0,9,8,9,8,9,0,0,6,9,9,9,9,0,0,0,9,7,9,0,0,0,0,0,9,9,9,0,0,6,7,7,8,7,0,0,0,8,9,8,9,0,0,8,9,9,8,8,0,0,7,5,9,9,7,0,0,9,9,10,10,8,0,0,0,10,10,0,10,1,0,0,0,0,0,10,0,0,0,10,10,9,6,0,0,10,10,10,10,10,0,10,10,10,10,10,0,0,0,0,0,0,0,0,0,0,0,0,0,10,7,11,1,11,11,0,11,11,10,0,10,10,11,11,11,0,0,11,11,11,11,11,0,0,11,11,11,0,11,0,0,11,11,11,10,11,0,0,8,10,10,11,6,0,0,6,6,6,6,6,0,0,6,6,7,9,7,0,0,6,6,6,6,6,0,0,5,6,6,6,6,0,0,7,6,6,0,6,0,0,7,6,5,0],"dailyStart":"2026-05-01","dailyEnd":"2026-12-31","streak":{"best":6,"cur":3,"active":138,"span":224,"avg":5.16},"soft":{"total":771,"charsWan":551.0,"subs":[{"n":"信息系统项目管理师","c":132,"w":97.2},{"n":"系统集成项目管理工程师","c":136,"w":117.2},{"n":"系统架构设计师","c":104,"w":71.4},{"n":"系统分析师","c":102,"w":68.4},{"n":"信息系统管理工程师","c":101,"w":70.2},{"n":"信息系统监理师","c":99,"w":62.4},{"n":"系统规划与管理师","c":97,"w":64.0}]},"books":{"total":24071,"authors":7699,"cats":1000,"top":[{"name":"文学","v":2711},{"name":"历史","v":1748},{"name":"科普","v":743},{"name":"管理","v":613},{"name":"社会","v":558},{"name":"推理","v":531},{"name":"经典","v":494},{"name":"经济","v":487},{"name":"哲学","v":431},{"name":"传记","v":413},{"name":"美国","v":399},{"name":"心理","v":396}],"catList":[{"n":"文学","v":2711,"b":[["磨坊信札（作家榜经典文库）","阿尔封斯・都德","https://url89.ctfile.com/f/31084289-1375491025-903fa5?p=8866"],["百年百部红色经典系列：第一辑（套装共20册）","周梅森等","https://url89.ctfile.com/f/31084289-1375491169-00db51?p=8866"],["哈代作品集","托马斯・哈代","https://url89.ctfile.com/f/31084289-1375491061-7ee4c9?p=8866"],["单读29：当代剧作选","吴琦","https://url89.ctfile.com/f/31084289-1375491283-25cf73?p=8866"],["名利场（作家榜经典文库）","萨克雷","https://url89.ctfile.com/f/31084289-1375491325-e911e2?p=8866"],["长岛小记","郭红","https://url89.ctfile.com/f/31084289-1375491448-bef079?p=8866"],["不定的荣耀","胡安・萨雷斯","https://url89.ctfile.com/f/31084289-1375491469-ed6e5a?p=8866"],["别的声音，别的房间","杜鲁门・卡波特","https://url89.ctfile.com/f/31084289-1375491487-56594b?p=8866"],["单读28：明亮的时刻-女导演特辑","吴琦","https://url89.ctfile.com/f/31084289-1375491529-ab13d9?p=8866"],["水经注套装全五册（全本全注全译）","郦道元","https://url89.ctfile.com/f/31084289-1375491544-98a70b?p=8866"],["一把刀，千个字","王安忆","https://url89.ctfile.com/f/31084289-1375491508-43620c?p=8866"],["身着狮皮","迈克尔・翁达杰","https://url89.ctfile.com/f/31084289-1375491568-737c21?p=8866"]]},{"n":"历史","v":1748,"b":[["美国四百年","布・斯里尼瓦桑","https://url89.ctfile.com/f/31084289-1375490923-e9b635?p=8866"],["六朝文明（中译修订版）","丁爱博","https://url89.ctfile.com/f/31084289-1375491355-eb0d4e?p=8866"],["黄金：权力与财富的世界简史","伯德・史蒂芬・格雷","https://url89.ctfile.com/f/31084289-1375491481-144bc0?p=8866"],["纳粹集中营史（全2册）","尼古劳斯・瓦克斯曼","https://url89.ctfile.com/f/31084289-1375491625-c415d8?p=8866"],["改变历史的香料商人","贾尔斯・米尔顿","https://url89.ctfile.com/f/31084289-1375491709-49d668?p=8866"],["哲人与权臣","詹姆斯・罗姆","https://url89.ctfile.com/f/31084289-1375491652-6fd685?p=8866"],["希腊思想与文化","吴晓群","https://url89.ctfile.com/f/31084289-1375491883-e507e4?p=8866"],["拜占庭的失落之城","斯蒂文・朗西曼","https://url89.ctfile.com/f/31084289-1375491781-3f42cf?p=8866"],["大酋长伊丽莎白","贾尔斯・米尔顿","https://url89.ctfile.com/f/31084289-1375491760-3ce9b1?p=8866"],["疑案里的中国史","艾公子","https://url89.ctfile.com/f/31084289-1375492021-d4507b?p=8866"],["二十六史：完本精校大全集","尹小林","https://url89.ctfile.com/f/31084289-1375492978-9ee6ed?p=8866"],["全球海盗史","彼得・莱尔","https://url89.ctfile.com/f/31084289-1375492117-e4c788?p=8866"]]},{"n":"科普","v":743,"b":[["寻蜂记","戴夫・古尔森","https://url89.ctfile.com/f/31084289-1375491859-9bd801?p=8866"],["关灯就睡觉","格雷格·D·贾克布","https://url89.ctfile.com/f/31084289-1375491976-465249?p=8866"],["人人都该懂的地外生命","刘易斯・达特奈尔","https://url89.ctfile.com/f/31084289-1375492573-a93ad2?p=8866"],["人人都该懂的能源新趋势","瓦茨拉夫・斯米尔","https://url89.ctfile.com/f/31084289-1375493416-7ae8a8?p=8866"],["数据如何误导了我们","桑内・布劳","https://url89.ctfile.com/f/31084289-1375493749-25b5e6?p=8866"],["危崖：生存性风险与人类的未来","托比・奥德","https://url89.ctfile.com/f/31084289-1375493782-80c088?p=8866"],["牛津科普读本（第一辑）","克劳塞维茨等","https://url89.ctfile.com/f/31084289-1375496395-3eb1b0?p=8866"],["国家地理终极观星指南","霍华德・施耐德","https://url89.ctfile.com/f/31084289-1375496701-44ca96?p=8866"],["牛津通识课：理学套装（全4册）","麦克・戈德史密斯等","https://url89.ctfile.com/f/31084289-1375496950-51ea21?p=8866"],["0次与10000次","吉塔・雅各布","https://url89.ctfile.com/f/31084289-1375497181-c8dc00?p=8866"],["宇宙的奥秘","托马斯・德・帕多瓦","https://url89.ctfile.com/f/31084289-1375497319-411984?p=8866"],["生命的起源","刘大可","https://url89.ctfile.com/f/31084289-1375497466-2034fd?p=8866"]]},{"n":"管理","v":613,"b":[["灰犀牛：个人、组织如何与风险共舞","米歇尔・渥克","https://url89.ctfile.com/f/31084289-1375498000-f693d7?p=8866"],["长期主义","高德威","https://url89.ctfile.com/f/31084289-1375498969-41de87?p=8866"],["福格行为模型","B.J.福格","https://url89.ctfile.com/f/31084289-1375499539-38be34?p=8866"],["像高手一样行动","丹尼尔・科伊尔","https://url89.ctfile.com/f/31084289-1375500049-7f0f39?p=8866"],["高效的组织都是圆的","戴维・珀金斯","https://url89.ctfile.com/f/31084289-1375500100-7e145d?p=8866"],["马尔科姆·格拉德威尔系列（套装共6册）","马尔科姆・格拉德威尔","https://url89.ctfile.com/f/31084289-1375500292-299023?p=8866"],["时间管理","吉姆・兰德尔","https://url89.ctfile.com/f/31084289-1375500340-640c65?p=8866"],["像高手一样解决问题","伯纳德・加雷特等","https://url89.ctfile.com/f/31084289-1375500307-6d78d2?p=8866"],["影响力：全新升级版","罗伯特・西奥迪尼","https://url89.ctfile.com/f/31084289-1375500478-9f34c6?p=8866"],["鹿智者的法则","丹・米尔曼","https://url89.ctfile.com/f/31084289-1375501204-e161de?p=8866"],["噪声：人类判断的缺陷","丹尼尔・卡尼曼等","https://url89.ctfile.com/f/31084289-1375501309-de4215?p=8866"],["亚马逊编年史","宁向东","https://url89.ctfile.com/f/31084289-1375501459-ac7cad?p=8866"]]},{"n":"社会","v":558,"b":[["现代政治的正当性基础","周濂","https://url89.ctfile.com/f/31084289-1375491484-c06fa6?p=8866"],["地狱里的希望","丹・波托洛蒂","https://url89.ctfile.com/f/31084289-1375492060-2c8fad?p=8866"],["贾雷德·戴蒙德作品集（套装共4册）","贾雷德・戴蒙德","https://url89.ctfile.com/f/31084289-1375492300-e6d81a?p=8866"],["吉姆·罗杰斯的大预测","吉姆・罗杰斯","https://url89.ctfile.com/f/31084289-1375492939-a2a582?p=8866"],["温铁军套装（共5册）","温铁军","https://url89.ctfile.com/f/31084289-1375493437-a29263?p=8866"],["网上遗产","伊莱恩・卡斯凯特","https://url89.ctfile.com/f/31084289-1375493404-9f5bf0?p=8866"],["俄国史译（全7册）","伊利娜・谢尔盖耶夫娜・雷巴乔诺克等","https://url89.ctfile.com/f/31084289-1375493761-ea4345?p=8866"],["运气的诱饵","娜塔莎・道・舒尔","https://url89.ctfile.com/f/31084289-1375493695-e4930e?p=8866"],["在中国大地上","保罗・索鲁","https://url89.ctfile.com/f/31084289-1375493722-348f90?p=8866"],["单身偏见","克莱尔・佩恩","https://url89.ctfile.com/f/31084289-1375493863-2752fc?p=8866"],["身体的历史（三卷本）","乔治・维加埃罗等","https://url89.ctfile.com/f/31084289-1375494961-7ca170?p=8866"],["阿拉伯“革命”隐藏的另一面","埃里克・德尼西","https://url89.ctfile.com/f/31084289-1375496482-040f62?p=8866"]]},{"n":"推理","v":531,"b":[["海神的后裔","宫部美雪","https://url89.ctfile.com/f/31084289-1375492165-c1f419?p=8866"],["女郎她死了","约翰・迪克森・卡尔","https://url89.ctfile.com/f/31084289-1375497154-47f407?p=8866"],["无颜的肖像","连城三纪彦","https://url89.ctfile.com/f/31084289-1375498012-7fc0cd?p=8866"],["土楼杀人事件","青稞","https://url89.ctfile.com/f/31084289-1375498258-e31108?p=8866"],["白兔","伊坂幸太郎","https://url89.ctfile.com/f/31084289-1375498687-16a448?p=8866"],["陈舜臣作品精选集（套装共20册）","陈舜臣","https://url89.ctfile.com/f/31084289-1375498732-db7b9b?p=8866"],["天涯双探4：双城血案","七名","https://url89.ctfile.com/f/31084289-1375498834-6b8e51?p=8866"],["非常疑犯","红眸","https://url89.ctfile.com/f/31084289-1375499008-3c6677?p=8866"],["静默的铁证","米烛光","https://url89.ctfile.com/f/31084289-1375499452-818cac?p=8866"],["时空旅行者的沙漏","方丈贵惠","https://url89.ctfile.com/f/31084289-1375499554-129728?p=8866"],["煞风景的早间首班车","青崎有吾","https://url89.ctfile.com/f/31084289-1375499617-790bb3?p=8866"],["盲剑楼奇谭","岛田庄司","https://url89.ctfile.com/f/31084289-1375499656-2b28df?p=8866"]]},{"n":"经典","v":494,"b":[["磨坊信札（作家榜经典文库）","阿尔封斯・都德","https://url89.ctfile.com/f/31084289-1375491025-903fa5?p=8866"],["百年百部红色经典系列：第一辑（套装共20册）","周梅森等","https://url89.ctfile.com/f/31084289-1375491169-00db51?p=8866"],["经史百家杂钞套装共8册（全本全注全译）","余兴安","https://url89.ctfile.com/f/31084289-1375491943-3f0e5a?p=8866"],["太多值得思考的事物","索尔・贝娄","https://url89.ctfile.com/f/31084289-1375493218-ba0ce5?p=8866"],["里程碑文库（第三辑）","唐克扬等","https://url89.ctfile.com/f/31084289-1375496881-d79a75?p=8866"],["译文经典·第一辑（套装共20册）","福楼拜等","https://url89.ctfile.com/f/31084289-1375497409-47086f?p=8866"],["人生必读之书：文景古典·名译插图本","埃斯库罗斯等","https://url89.ctfile.com/f/31084289-1375497523-e093d0?p=8866"],["西方心理学大师经典译丛（套装共11册）","阿尔弗雷德・阿德勒","https://url89.ctfile.com/f/31084289-1375497529-0e8c3b?p=8866"],["三联苏俄文学经典译著（套装15册）","高尔基等","https://url89.ctfile.com/f/31084289-1375497571-7a9471?p=8866"],["世界名著名家经典译本·译文40（套装共40册）","奥威尔等","https://url89.ctfile.com/f/31084289-1375497904-e167f7?p=8866"],["世界经典名著超值套装（80册）（经典译林）","詹姆斯・乔伊斯等","https://url89.ctfile.com/f/31084289-1375498210-cccd8e?p=8866"],["中译经典文库•世界文学名著精选50册","中国对外翻译出版公司","https://url89.ctfile.com/f/31084289-1375498132-8a1f72?p=8866"]]},{"n":"经济","v":487,"b":[["金钱革命","安妮・博登","https://url89.ctfile.com/f/31084289-1375490917-6f069c?p=8866"],["智造中国","马兆远","https://url89.ctfile.com/f/31084289-1375491232-200000?p=8866"],["原则：应对变化中的世界秩序","瑞・达利欧","https://url89.ctfile.com/f/31084289-1375492075-4f7b4c?p=8866"],["进化的力量","刘润","https://url89.ctfile.com/f/31084289-1375492024-2f20d3?p=8866"],["吉姆·罗杰斯的大预测","吉姆・罗杰斯","https://url89.ctfile.com/f/31084289-1375492939-a2a582?p=8866"],["房价的逻辑","徐远","https://url89.ctfile.com/f/31084289-1375493002-d88db9?p=8866"],["温铁军套装（共5册）","温铁军","https://url89.ctfile.com/f/31084289-1375493437-a29263?p=8866"],["变量4","何帆","https://url89.ctfile.com/f/31084289-1375493833-c77a73?p=8866"],["芯片陷阱","马克・拉叙斯","https://url89.ctfile.com/f/31084289-1375495186-db8ef2?p=8866"],["超级资管","乔永远/孔祥","https://url89.ctfile.com/f/31084289-1375497304-dc9d0d?p=8866"],["中国资本市场变革","肖钢","https://url89.ctfile.com/f/31084289-1375497634-635389?p=8866"],["小白经济学：带你欢快地进入经济学的大门","大墨","https://url89.ctfile.com/f/31084289-1375497655-f6b05a?p=8866"]]},{"n":"哲学","v":431,"b":[["前行笔记之耕耘心田","希阿荣博堪布","https://url89.ctfile.com/f/31084289-1375491703-fada1f?p=8866"],["感知•理知•自我认知","陈嘉映","https://url89.ctfile.com/f/31084289-1375491952-add17f?p=8866"],["毓老师说系列（共十八册）","爱新觉罗・毓鋆讲述","https://url89.ctfile.com/f/31084289-1375492564-bdeea5?p=8866"],["佛系：中国人的生活智慧","果麦文化","https://url89.ctfile.com/f/31084289-1375493296-11aa38?p=8866"],["攀登尼采","约翰・卡格","https://url89.ctfile.com/f/31084289-1375493479-e7baa8?p=8866"],["西方古典学术史（第一卷）","约翰・埃德温・桑兹","https://url89.ctfile.com/f/31084289-1375497643-d4630d?p=8866"],["刘擎西方现代思想讲义","刘擎","https://url89.ctfile.com/f/31084289-1375498162-6d669a?p=8866"],["哲学100问（套装共3册）","书杰","https://url89.ctfile.com/f/31084289-1375498444-830a41?p=8866"],["西方现代思想家精品译丛（18卷）","哈耶克等","https://url89.ctfile.com/f/31084289-1375498924-4e23e7?p=8866"],["假如猫狗会说话","拉斯・弗雷德里克·H.史文德森","https://url89.ctfile.com/f/31084289-1375499347-09c400?p=8866"],["人的局限性","塞缪尔・约翰生","https://url89.ctfile.com/f/31084289-1375499611-c45040?p=8866"],["陈鼓应著作精选合集（套装共6册）","陈鼓应","https://url89.ctfile.com/f/31084289-1375499644-a23b2a?p=8866"]]},{"n":"传记","v":413,"b":[["达·芬奇传：自由的心灵","查尔斯・尼科尔","https://url89.ctfile.com/f/31084289-1375491400-800bfb?p=8866"],["斯大林传","德米特里・安东诺维奇・沃尔科戈诺夫","https://url89.ctfile.com/f/31084289-1375491829-e707fa?p=8866"],["陀思妥耶夫斯基传","安德里亚斯・古斯基","https://url89.ctfile.com/f/31084289-1375498042-d0a3d3?p=8866"],["帝国浮沉：关于拿破仑一世的私人回忆（全2册）","克劳德・梅尼瓦尔","https://url89.ctfile.com/f/31084289-1375498120-b235b7?p=8866"],["伊藤博文：近代日本奠基人","伊藤之雄","https://url89.ctfile.com/f/31084289-1375498831-0dc067?p=8866"],["德意志理想主义的诞生：席勒传","吕迪格尔・萨弗兰斯基","https://url89.ctfile.com/f/31084289-1375499365-050061?p=8866"],["牛顿传","詹姆斯・格雷克","https://url89.ctfile.com/f/31084289-1375499524-4bd6cf?p=8866"],["绯闻艺术史","林微云","https://url89.ctfile.com/f/31084289-1375499971-4d8b4d?p=8866"],["卡尔·拉格斐传","洛朗・阿朗-卡龙","https://url89.ctfile.com/f/31084289-1375500028-a96942?p=8866"],["译文传记作品系列（套装共15册）","斯特凡・茨威格","https://url89.ctfile.com/f/31084289-1375500337-e1be2a?p=8866"],["玻利瓦尔","玛丽・阿拉纳","https://url89.ctfile.com/f/31084289-1375500586-2ba984?p=8866"],["贝佐斯传","哈罗德・布鲁姆","https://url89.ctfile.com/f/31084289-1375500592-39d6e8?p=8866"]]},{"n":"美国","v":399,"b":[["美国四百年","布・斯里尼瓦桑","https://url89.ctfile.com/f/31084289-1375490923-e9b635?p=8866"],["坠落与重生：911的故事","米切尔・祖科夫","https://url89.ctfile.com/f/31084289-1375497535-e9ce53?p=8866"],["大萧条前夜的繁荣与疯狂","比尔・布莱森","https://url89.ctfile.com/f/31084289-1375498222-e55345?p=8866"],["美利坚的民族","科林・伍达德","https://url89.ctfile.com/f/31084289-1375499449-5b4652?p=8866"],["辉煌信标：美国灯塔史","埃里克・杰・多林","https://url89.ctfile.com/f/31084289-1375499494-7adcd3?p=8866"],["达摩流浪者","杰克・凯鲁亚克","https://url89.ctfile.com/f/31084289-1375501198-87ebe7?p=8866"],["平原上的城市","科马克・麦卡锡","https://url89.ctfile.com/f/31084289-1375501537-1986a4?p=8866"],["帝国统治的逻辑","赫尔弗里德・明克勒","https://url89.ctfile.com/f/31084289-1375503304-037ef1?p=8866"],["被误解的盐","詹姆斯・迪尼科兰托尼奥","https://url89.ctfile.com/f/31084289-1375504426-dfa18b?p=8866"],["美国的反智传统","理查德・霍夫施塔特","https://url89.ctfile.com/f/31084289-1375506823-0cc3c2?p=8866"],["弹劾","戴维・E.凯卫格","https://url89.ctfile.com/f/31084289-1375509883-93ef6c?p=8866"],["来自世界的消息","波莱特・吉尔斯","https://url89.ctfile.com/f/31084289-1375510216-bd22d0?p=8866"]]},{"n":"心理","v":396,"b":[["我们为何无聊","詹姆斯・丹克特等","https://url89.ctfile.com/f/31084289-1375490977-1e5ce8?p=8866"],["认知工具","塞西莉亚・海耶斯","https://url89.ctfile.com/f/31084289-1375491715-7dc597?p=8866"],["动机与人格","亚伯拉罕・马斯洛","https://url89.ctfile.com/f/31084289-1375495429-a9bbbc?p=8866"],["0次与10000次","吉塔・雅各布","https://url89.ctfile.com/f/31084289-1375497181-c8dc00?p=8866"],["疲劳自救手册","玛丽・伯吉斯/特鲁迪・查尔德","https://url89.ctfile.com/f/31084289-1375497475-e986a2?p=8866"],["沙发上的心理学","菲利帕・佩里","https://url89.ctfile.com/f/31084289-1375497946-e0bf91?p=8866"],["新乌合之众","迈赫迪・穆萨伊德","https://url89.ctfile.com/f/31084289-1375497907-396975?p=8866"],["十种人性","德克斯特・迪亚斯","https://url89.ctfile.com/f/31084289-1375498141-62f242?p=8866"],["译文心理分析作品集（套装共12册）","西格蒙德・弗洛伊德等","https://url89.ctfile.com/f/31084289-1375498315-9e8afd?p=8866"],["贪婪的多巴胺","丹尼尔・利伯曼等","https://url89.ctfile.com/f/31084289-1375498459-018013?p=8866"],["这真的是你的错吗","加藤谛三","https://url89.ctfile.com/f/31084289-1375499227-3864f2?p=8866"],["反内卷","黄徽","https://url89.ctfile.com/f/31084289-1375499245-6c8e89?p=8866"]]}],"authorList":[{"n":"东野圭吾","v":83,"b":[["祈念守护人","东野圭吾","https://url89.ctfile.com/f/31084289-1356994984-d37bac?p=8866"],["11字谜案","东野圭吾","https://url89.ctfile.com/f/31084289-1357051162-6633d9?p=8866"],["我的晃荡的青春","东野圭吾","https://url89.ctfile.com/f/31084289-1357046584-e51f3a?p=8866"],["东野圭吾年度套装（共56册）","东野圭吾","https://url89.ctfile.com/f/31084289-1357046530-4e40c9?p=8866"],["魔力的胎动","东野圭吾","https://url89.ctfile.com/f/31084289-1357046440-06c86c?p=8866"]]},{"n":"陈磊","v":57,"b":[["半小时漫画中国史（中国传统节日）","陈磊","https://url89.ctfile.com/f/31084289-1357044796-82aa09?p=8866"],["半小时漫画宇宙大爆炸","陈磊","https://url89.ctfile.com/f/31084289-1375501027-465438?p=8866"],["漫画病菌、人类与历史","陈磊","https://url89.ctfile.com/f/31084289-1375505926-c5bb26?p=8866"],["半小时漫画预防常见病","陈磊","https://url89.ctfile.com/f/31084289-1356995287-e29128?p=8866"],["半小时漫画科学史","陈磊","https://url89.ctfile.com/f/31084289-1356986257-c07e96?p=8866"]]},{"n":"张鸣","v":46,"b":[["历史的底稿","张鸣","https://url89.ctfile.com/f/31084289-1357005871-ac57dc?p=8866"],["辛亥：摇晃的中国","张鸣","https://url89.ctfile.com/f/31084289-1357005151-2a156e?p=8866"],["北洋裂变","张鸣","https://url89.ctfile.com/f/31084289-1357005022-6f69d4?p=8866"],["重说中国近代史","张鸣","https://url89.ctfile.com/f/31084289-1357004869-d245f9?p=8866"],["历史的空白处","张鸣","https://url89.ctfile.com/f/31084289-1357005820-bbbe2f?p=8866"]]},{"n":"阿尔贝・加缪","v":46,"b":[["西西弗神话（读客经典文库）","阿尔贝・加缪","https://url89.ctfile.com/f/31084289-1375511362-ce4957?p=8866"],["局外人（作家榜经典文库）","阿尔贝・加缪","https://url89.ctfile.com/f/31084289-1356990895-2603f9?p=8866"],["局外人（读客经典）","阿尔贝・加缪","https://url89.ctfile.com/f/31084289-1357027477-59e7cc?p=8866"],["鼠疫（果麦经典）","阿尔贝・加缪","https://url89.ctfile.com/f/31084289-1357016017-b4cf30?p=8866"],["正义者","阿尔贝・加缪","https://url89.ctfile.com/f/31084289-1357034548-15beb3?p=8866"]]},{"n":"老舍","v":43,"b":[["四世同堂（读客经典）","老舍","https://url89.ctfile.com/f/31084289-1375510825-94b6a4?p=8866"],["四世同堂：足本（全三册）","老舍","https://url89.ctfile.com/f/31084289-1375510981-38511d?p=8866"],["牛天赐传（果麦经典）","老舍","https://url89.ctfile.com/f/31084289-1357004530-ae8ca6?p=8866"],["文学巨匠老舍作品珍藏集（套装53册）","老舍","https://url89.ctfile.com/f/31084289-1357034650-848b00?p=8866"],["文学大师老舍长篇小说作品全集（套装十七册）","老舍","https://url89.ctfile.com/f/31084289-1357031458-4659d9?p=8866"]]},{"n":"易中天","v":43,"b":[["品人录","易中天","https://url89.ctfile.com/f/31084289-1357022626-1799b8?p=8866"],["读城记","易中天","https://url89.ctfile.com/f/31084289-1357022617-f7baf2?p=8866"],["中国的男人和女人","易中天","https://url89.ctfile.com/f/31084289-1357022629-7a5047?p=8866"],["闲话中国人","易中天","https://url89.ctfile.com/f/31084289-1357022614-e2ccf9?p=8866"],["易中天品读中国（套装共6册）","易中天","https://url89.ctfile.com/f/31084289-1357022353-ac22c1?p=8866"]]},{"n":"苏静","v":40,"b":[["知日28：和制汉语","苏静","https://url89.ctfile.com/f/31084289-1357025533-3bbc70?p=8866"],["知日05：猫","苏静","https://url89.ctfile.com/f/31084289-1357025503-b1233d?p=8866"],["知日11：犬","苏静","https://url89.ctfile.com/f/31084289-1357025488-384b95?p=8866"],["知日20：燃","苏静","https://url89.ctfile.com/f/31084289-1357025470-5edfce?p=8866"],["知日09：森女","苏静","https://url89.ctfile.com/f/31084289-1357025473-7a5674?p=8866"]]},{"n":"吴蔚","v":39,"b":[["1644：中国式王朝兴替","吴蔚","https://url89.ctfile.com/f/31084289-1357005220-eda0ce?p=8866"],["中国古代大案探奇录系列丛书","吴蔚","https://url89.ctfile.com/f/31084289-1357020886-9e4f01?p=8866"],["钓鱼城","吴蔚","https://url89.ctfile.com/f/31084289-1357023424-cc84f3?p=8866"],["交子","吴蔚","https://url89.ctfile.com/f/31084289-1357009318-386aa1?p=8866"],["青花瓷","吴蔚","https://url89.ctfile.com/f/31084289-1357005427-7605c0?p=8866"]]},{"n":"威廉・莎士比亚","v":38,"b":[["皆大欢喜（莎士比亚戏剧中文版）","威廉・莎士比亚","https://url89.ctfile.com/f/31084289-1357035328-54ced4?p=8866"],["莎士比亚悲剧喜剧全集","威廉・莎士比亚","https://url89.ctfile.com/f/31084289-1357022689-d55ee1?p=8866"],["威尼斯商人（莎士比亚戏剧中文版）","威廉・莎士比亚","https://url89.ctfile.com/f/31084289-1357036159-3537ae?p=8866"],["仲夏夜之梦（莎士比亚戏剧中文版）","威廉・莎士比亚","https://url89.ctfile.com/f/31084289-1357035754-552ee9?p=8866"],["李尔王（莎士比亚戏剧中文版）","威廉・莎士比亚","https://url89.ctfile.com/f/31084289-1357035631-63e1ab?p=8866"]]},{"n":"吴晓波","v":35,"b":[["激荡：十年二十人","吴晓波","https://url89.ctfile.com/f/31084289-1357053586-fc8ad3?p=8866"],["吴敬琏传","吴晓波","https://url89.ctfile.com/f/31084289-1357018321-53a373?p=8866"],["影响商业的50本书","吴晓波","https://url89.ctfile.com/f/31084289-1356993595-46d62c?p=8866"],["激荡：十年二十人","吴晓波","https://url89.ctfile.com/f/31084289-1357053586-fc8ad3?p=8866"],["激荡十年，水大鱼大","吴晓波","https://url89.ctfile.com/f/31084289-1357017037-4de889?p=8866"]]}]},"htmls":{"total":45,"groups":{"工具":15,"视觉":15,"游戏":13,"其他":2},"items":[{"f":"game-2048.html","t":"2048","g":"游戏","d":"2048：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。"},{"f":"game-breakout.html","t":"打砖块","g":"游戏","d":"打砖块：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。"},{"f":"game-flappy.html","t":"Flappy","g":"游戏","d":"Flappy：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。"},{"f":"game-gomoku.html","t":"五子棋","g":"游戏","d":"五子棋：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。"},{"f":"game-hub.html","t":"游戏中心","g":"游戏","d":"游戏中心：贪吃蛇、2048、俄罗斯方块等 12 个浏览器小游戏，支持键盘与触屏。"},{"f":"game-linkup.html","t":"连连看","g":"游戏","d":"连连看：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。"},{"f":"game-memory.html","t":"记忆翻牌","g":"游戏","d":"记忆翻牌：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。"},{"f":"game-minesweeper.html","t":"扫雷","g":"游戏","d":"扫雷：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。"},{"f":"game-pong.html","t":"Pong","g":"游戏","d":"Pong：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。"},{"f":"game-slide.html","t":"数字滑块","g":"游戏","d":"数字滑块：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。"},{"f":"game-snake.html","t":"贪吃蛇","g":"游戏","d":"贪吃蛇：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。"},{"f":"game-tetris.html","t":"俄罗斯方块","g":"游戏","d":"俄罗斯方块：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。"},{"f":"game-wordchain.html","t":"中文接龙","g":"游戏","d":"中文接龙：浏览器里直接玩的益智小游戏，支持键盘操作与手机触屏，无需下载。"},{"f":"guwen-shijian.html","t":"古文十篇 · 千秋文章","g":"其他","d":"古文十篇：十篇经典古文全文、注音与白话译文，可单独收起拼音或译文，纯本地阅读。"},{"f":"search.html","t":"全站搜索","g":"其他","d":"全站文档检索：在本地建立索引并搜索知识库全部 Markdown 文档，文件不离开浏览器。"},{"f":"tool-delta-escort.html","t":"行动突围护航社 · 三角洲行动纯绿色护航","g":"工具","d":"三角洲行动纯绿色护航：真人手打、零外挂零脚本、不索要账号。端游手游都接，闲鱼担保交易，追缴赔付。"},{"f":"tool-diff.html","t":"文本对比","g":"工具","d":"文本对比：纯前端在线小工具，即开即用、数据不上传。"},{"f":"tool-eyedropper.html","t":"取色器 · 对比度检测","g":"工具","d":"取色器 · 对比度检测：纯前端在线小工具，即开即用、数据不上传。"},{"f":"tool-handwriting.html","t":"手写板","g":"工具","d":"练字板：田字格/四线格/米字格等多种格线，可输入汉字拼音生成描红，支持深色纸与导出。"},{"f":"tool-image.html","t":"图片处理台","g":"工具","d":"图片处理台：纯前端在线小工具，即开即用、数据不上传。"},{"f":"tool-materials.html","t":"素材库","g":"工具","d":"素材库：粘贴 m3u8 / 图片链接，本地预览、复制、下载，不上传任何数据。"},{"f":"tool-paint.html","t":"画板","g":"工具","d":"在线画板：圆笔/方笔/铅笔/马克笔/喷枪五种笔触，支持橡皮、填充、取色、撤销重做与导出 PNG。"},{"f":"tool-pomodoro.html","t":"专注番茄钟","g":"工具","d":"专注番茄钟：纯前端在线小工具，即开即用、数据不上传。"},{"f":"tool-qrcode.html","t":"二维码生成","g":"工具","d":"二维码生成：纯前端在线小工具，即开即用、数据不上传。"},{"f":"tool-quote-copy.html","t":"快捷复制 · 10 条","g":"工具","d":"快捷复制 · 10 条：纯前端在线小工具，即开即用、数据不上传。"},{"f":"tool-quotes.html","t":"句子收藏","g":"工具","d":"语录收藏：挑一句文案一键复制，也可以自己添加句子保存到本地。"},{"f":"tool-standby.html","t":"待机展示","g":"工具","d":"待机屏：全屏时钟、日期与文字滚动展示，适合放在副屏或平板当显示器。"},{"f":"tool-textbox.html","t":"文本工具箱","g":"工具","d":"文本工具箱：纯前端在线小工具，即开即用、数据不上传。"},{"f":"tool-translate.html","t":"翻译工具","g":"工具","d":"在线翻译：多语言互译，支持长文本分段与朗读，配置好接口密钥即可用。"},{"f":"tool-web-nav.html","t":"外部工具导航 · 工具哇 + 菜鸟工具","g":"工具","d":"外部工具导航：把工具哇 toolwa.com 与菜鸟工具 jyshare.com 两个站的在线工具聚合到一页，1105 个工具一站搜齐，点击直达。"},{"f":"visual-aurora.html","t":"极光","g":"视觉","d":"极光：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-constellation.html","t":"粒子引力场","g":"视觉","d":"粒子引力场：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-fractal.html","t":"分形缩放","g":"视觉","d":"分形缩放：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-gradient.html","t":"渐变配色","g":"视觉","d":"渐变配色：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-mandala.html","t":"曼陀罗","g":"视觉","d":"曼陀罗：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-noise.html","t":"噪声壁纸","g":"视觉","d":"噪声壁纸：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-particle-text.html","t":"粒子文字","g":"视觉","d":"粒子文字：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-pixel-avatar.html","t":"像素头像","g":"视觉","d":"像素头像：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-poster.html","t":"句子海报","g":"视觉","d":"句子海报：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-rain.html","t":"雨夜玻璃","g":"视觉","d":"雨夜玻璃：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-sky.html","t":"实时天光","g":"视觉","d":"实时天光：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-snow.html","t":"雪落","g":"视觉","d":"雪落：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-starfield.html","t":"星空漫游","g":"视觉","d":"星空漫游：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-text-warp.html","t":"文字形变","g":"视觉","d":"文字形变：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"},{"f":"visual-wave-grid.html","t":"波浪点阵","g":"视觉","d":"波浪点阵：全屏 Canvas 实时渲染的氛围屏，可一键保存为壁纸。"}]},"recent":[{"d":"12-30","cat":"软考","t":"配置项识别与配置基线体系","date":"2026-12-30","full":"软考/（高级）信息系统项目管理师/2026-12-30"},{"d":"12-30","cat":"软考","t":"工业现代化的内涵、阶段演进与水平判定（对应教材第1章 1.3.2）","date":"2026-12-30","full":"软考/（中级）系统集成项目管理工程师/2026-12-30"},{"d":"12-30","cat":"申论","t":"申论每日一练 · 12月30日","date":"2026-12-30","full":"申论/2026-12-30"},{"d":"12-30","cat":"寓言故事","t":"铁匠铺的三册手录","date":"2026-12-30","full":"寓言故事/2026-12-30"},{"d":"12-30","cat":"视频文案","t":"一树叶子落完，才肯把天空让出来。","date":"2026-12-30","full":"视频文案/2026-12-30"},{"d":"12-29","cat":"软考","t":"流程分类与流程层级体系","date":"2026-12-29","full":"软考/（高级）信息系统项目管理师/2026-12-29"},{"d":"12-29","cat":"软考","t":"架构分类与三种融合方式：横向、纵向、纵横","date":"2026-12-29","full":"软考/（中级）系统集成项目管理工程师/2026-12-29"},{"d":"12-29","cat":"讲话稿","t":"在全市2027年春季农业生产准备暨农产品稳产保供推进会上的讲话","date":"2026-12-29","full":"讲话稿/2026-12-29"},{"d":"12-29","cat":"申论","t":"申论每日一练 · 12月29日","date":"2026-12-29","full":"申论/2026-12-29"},{"d":"12-29","cat":"寓言故事","t":"白鹭渡的两张帖","date":"2026-12-29","full":"寓言故事/2026-12-29"},{"d":"12-29","cat":"视频文案","t":"有些人走了以后，炕头还留着一点温度。","date":"2026-12-29","full":"视频文案/2026-12-29"},{"d":"12-28","cat":"软考","t":"质量保证与质量审核的本质分野","date":"2026-12-28","full":"软考/（高级）信息系统项目管理师/2026-12-28-2"}],"today":{"date":"2026-12-30","count":5,"items":[{"cat":"软考","t":"配置项识别与配置基线体系"},{"cat":"软考","t":"工业现代化的内涵、阶段演进与水平判定（对应教材第1章 1.3.2）"},{"cat":"申论","t":"申论每日一练 · 12月30日"},{"cat":"寓言故事","t":"铁匠铺的三册手录"},{"cat":"视频文案","t":"一树叶子落完，才肯把天空让出来。"}]}};
+
+const $=s=>document.querySelector(s);
+const REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const easeOut=p=>1-Math.pow(1-p,3);
+
+const CATC={
+  '软考':['#3f8cff','#7ce0ff'],
+  '高性价比':['#7d6bff','#b9aeff'],
+  '讲话稿':['#2ec48f','#8df2cf'],
+  '申论':['#e0a83c','#ffd98a'],
+  '寓言故事':['#df8148','#ffbd8f'],
+  '视频文案':['#e85f9a','#ffb1d2'],
+  '其他':['#8fa2bd','#cdd8e8']
+};
+const PAGEC={'工具':'#4f8cff','视觉':'#57d8e8','游戏':'#d8b573','其他':'#e85f9a'};
+const catC=n=>(CATC[n]||['#d8b573','#f2ddab'])[0];
+
+let DATA=null;
+let dayDocs=new Map(),catsSorted=[],heatCells=[],monthMeta=[];
+let cumArr=[],hoverG=-1,hoverB=-1,hoverD=-1;
+let activeMonth=null,heatTimer=null,rafIds=[];
+
+/* ---------- 数据装载 ---------- */
+function boot(){
+  let settled=false;
+  const done=d=>{ if(settled)return; settled=true; DATA=d; init(); };
+  setTimeout(()=>done(INLINE_DATA),1200);
+  fetch('_dash_data.json',{cache:'no-store'})
+    .then(r=>r.ok?r.json():Promise.reject())
+    .then(j=>{ if(j&&j.docs&&j.updated>=INLINE_DATA.updated) done(j); else done(INLINE_DATA); })
+    .catch(()=>done(INLINE_DATA));
+}
+
+/* ---------- 动画 ---------- */
+function animate(dur,step,done){
+  if(REDUCED){step(1);done&&done();return;}
+  const t0=performance.now();
+  function f(t){
+    const p=easeOut(Math.min(1,(t-t0)/dur));
+    step(p);
+    if(p<1) rafIds.push(requestAnimationFrame(f)); else done&&done();
+  }
+  rafIds.push(requestAnimationFrame(f));
+}
+function countUp(el,target,dur,fmtFn){
+  fmtFn=fmtFn||fmt;
+  if(REDUCED){el.textContent=fmtFn(target);return;}
+  const t0=performance.now();
+  (function f(t){
+    const p=easeOut(Math.min(1,(t-t0)/dur));
+    el.textContent=fmtFn(Math.round(target*p*10)/10);
+    if(p<1)requestAnimationFrame(f);
+  })(t0);
+}
+
+/* ---------- 工具 ---------- */
+function fitCanvas(cv){
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const r=cv.getBoundingClientRect();
+  const w=Math.max(r.width,10),h=Math.max(r.height,10);
+  const W=Math.round(w*dpr),H=Math.round(h*dpr);
+  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
+  const ctx=cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  return {ctx,w,h};
+}
+const tip=$('#tip');
+function showTip(x,y,html){
+  tip.innerHTML=html;tip.classList.add('show');
+  const r=tip.getBoundingClientRect();
+  let tx=x+14,ty=y-r.height-10;
+  if(tx+r.width>innerWidth-8)tx=x-r.width-14;
+  if(ty<8)ty=y+16;
+  tip.style.left=tx+'px';tip.style.top=ty+'px';
+}
+function hideTip(){tip.classList.remove('show');}
+function dateAt(i){
+  const d=new Date(DATA.dailyStart+'T00:00:00');
+  d.setDate(d.getDate()+i);
+  const p=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+}
+function docHref(full){return '../index.html#/docs/'+encodeURIComponent(full);}
+function pageHref(f){return encodeURI(f);}
+
+/* ---------- 初始化 ---------- */
+function init(){
+  // 明细索引
+  const order=Object.fromEntries(DATA.docs.cats.map((c,i)=>[c.n,i]));
+  for(const cat in DATA.docs.detail){
+    for(const [date,title,full,chars] of DATA.docs.detail[cat]){
+      if(!date)continue;
+      if(!dayDocs.has(date))dayDocs.set(date,[]);
+      dayDocs.get(date).push({cat,date,title,full,chars});
+    }
+  }
+  for(const list of dayDocs.values())
+    list.sort((a,b)=>(order[a.cat]??9)-(order[b.cat]??9)||b.chars-a.chars);
+  buildAllDocs();
+
+  catsSorted=DATA.docs.cats.slice().sort((a,b)=>b.c-a.c);
+  cumArr=[];let s=0;
+  for(const v of DATA.daily){s+=v;cumArr.push(s);}
+
+  $('#todayN').textContent=DATA.today?DATA.today.count:0;
+  $('#updD').textContent=DATA.updated;
+  $('#softTotal').textContent=fmt(DATA.soft.total)+' 篇';
+  $('#bookTotal').textContent=fmt(DATA.books.total)+' 册';
+  $('#footUpd').textContent=DATA.updated;
+  $('#footStat').innerHTML='共 <b>'+fmt(DATA.docs.total)+'</b> 篇文档 · <b>'+fmt(DATA.docs.chars)+'</b> 字 · 产出周期 <b>'+DATA.dailyStart.slice(5)+'</b> — <b>'+DATA.dailyEnd.slice(5)+'</b>';
+
+  renderKPIs();
+  renderDonut();
+  renderSoft();
+  renderHeat();
+  renderRecent();
+  renderBooks();
+  renderPages();
+
+  drawGrowth(0);
+  drawBars(0);
+  animate(1300,p=>drawGrowth(p));
+  setTimeout(()=>{ if(!$('#bars').hidden) animate(1100,p=>drawBars(p)); },0);
+
+  bindChartEvents();
+  bindHeat();
+  bindTabs();
+  bindResize();
+
+  const panels=document.querySelectorAll('.panel');
+  panels.forEach((el,i)=>setTimeout(()=>el.classList.add('in'),REDUCED?0:80+i*70));
+}
+
+/* ---------- KPI ---------- */
+function renderKPIs(){
+  const k=DATA.streak;
+  const items=[
+    {l:'文档总量',v:DATA.docs.total,s:'有效日期 '+fmt(DATA.docs.dated)+' 篇',g:'docs'},
+    {l:'累计字数',v:DATA.docs.charsWan*10,f:x=>(x/10).toFixed(1),u:' 万字',s:fmt(DATA.docs.chars)+' 字',g:'chars'},
+    {l:'电子藏书',v:DATA.books.total,s:'覆盖 '+fmt(DATA.books.cats)+' 类',g:'books'},
+    {l:'收录作者',v:DATA.books.authors,s:'人均 '+(DATA.books.total/DATA.books.authors).toFixed(1)+' 册',g:'books'},
+    {l:'独立页面',v:DATA.htmls.total,u:' 个',s:Object.keys(DATA.htmls.groups).join(' / '),g:'pages'},
+    {l:'活跃产出',v:k.active,u:' 天',s:'连续 '+k.cur+' 天 · 最长 '+k.best+' 天',g:'active'}
+  ];
+  $('#kpis').innerHTML=items.map((it,i)=>
+    '<div class="kpi" data-go="'+it.g+'" role="button" tabindex="0" title="点击下钻"><div class="l">'+it.l+'</div><div class="v" data-i="'+i+'">0<i>'+(it.u||'')+'</i></div><div class="s">'+it.s+'</div></div>'
+  ).join('');
+  document.querySelectorAll('.kpi .v').forEach(el=>{
+    const it=items[+el.dataset.i];
+    countUp(el,it.v,1200,it.f||fmt);
+  });
+  document.querySelectorAll('.kpi[data-go]').forEach(el=>{
+    el.addEventListener('click',()=>Drill.open(el.dataset.go));
+    el.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();Drill.open(el.dataset.go);}
+    });
+  });
+}
+
+/* ---------- 环形图 ---------- */
+function renderDonut(){
+  const ul=$('#donutLegend');
+  ul.innerHTML=catsSorted.map(c=>{
+    const pct=(c.c/DATA.docs.total*100).toFixed(1);
+    return '<li data-i style="--c:'+catC(c.n)+'"><i></i><span class="n">'+esc(c.n)+'</span><span class="v">'+fmt(c.c)+'<s>'+pct+'%</s></span></li>';
+  }).join('');
+  [...ul.children].forEach((li,i)=>{
+    li.addEventListener('mouseenter',()=>{hoverD=i;drawDonut(1);});
+    li.addEventListener('mouseleave',()=>{hoverD=-1;drawDonut(1);});
+    li.addEventListener('click',()=>Drill.open('cat',catsSorted[i].n));
+  });
+  animate(1200,p=>drawDonut(p));
+}
+function donutSegAt(e){
+  const dEl=$('#donut');
+  const r=dEl.getBoundingClientRect();
+  const dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
+  const dist=Math.hypot(dx,dy);
+  if(dist>r.width/2||dist<r.width/2-Math.min(20,(r.width/2-4)*.3)-4)return -1;
+  let a=Math.atan2(dy,dx)+Math.PI/2;
+  if(a<0)a+=Math.PI*2;
+  const total=catsSorted.reduce((s,c)=>s+c.c,0);
+  let acc=0;
+  for(let i=0;i<catsSorted.length;i++){
+    acc+=catsSorted[i].c/total*Math.PI*2;
+    if(a<=acc)return i;
+  }
+  return -1;
+}
+function drawDonut(p){
+  const {ctx,w,h}=fitCanvas($('#donut'));
+  const total=DATA.docs.total;
+  const cx=w/2,cy=h/2,R=Math.min(w,h)/2-4,ring=Math.max(20,R*.3);
+  const start=-Math.PI/2;
+  let a0=start;
+  catsSorted.forEach((c,i)=>{
+    const ang=c.c/total*Math.PI*2*p;
+    const gap=Math.min(.028,ang*.18);
+    const on=hoverD===i;
+    const r=R+(on?3:0);
+    ctx.beginPath();
+    ctx.arc(cx,cy,r,a0+gap/2,Math.max(a0+gap/2,a0+ang-gap/2));
+    ctx.arc(cx,cy,r-ring,Math.max(a0+gap/2,a0+ang-gap/2),a0+gap/2,true);
+    ctx.closePath();
+    const [c1,c2]=CATC[c.n]||['#d8b573','#f2ddab'];
+    ctx.fillStyle=on?c2:c1;
+    ctx.globalAlpha=on?1:.92;
+    ctx.shadowColor=c1;ctx.shadowBlur=on?14:6;
+    ctx.fill();
+    ctx.shadowBlur=0;ctx.globalAlpha=1;
+    a0+=ang;
+  });
+  ctx.textAlign='center';
+  ctx.fillStyle='#f2ddab';
+  ctx.font='700 24px Georgia,serif';
+  ctx.fillText(fmt(Math.round(total*(REDUCED?1:p))),cx,cy-2);
+  ctx.fillStyle='rgba(149,161,181,.9)';
+  ctx.font='10px sans-serif';
+  ctx.fillText('篇文档',cx,cy+15);
+}
+
+/* ---------- 软考 ---------- */
+function renderSoft(){
+  const subs=DATA.soft.subs.slice().sort((a,b)=>b.c-a.c);
+  const max=Math.max(...subs.map(s=>s.c));
+  const el=$('#softBars');
+  el.innerHTML=subs.map(s=>
+    '<li><span class="sn">'+esc(s.n)+'</span><span class="st"><span class="sf"></span></span><span class="sv">'+fmt(s.c)+' 篇 · '+s.w+' 万字</span></li>'
+  ).join('');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    [...el.children].forEach((li,i)=>{
+      li.querySelector('.sf').style.width=(subs[i].c/max*100)+'%';
+      li.addEventListener('click',()=>Drill.open('soft',subs[i].n));
+    });
+  }));
+}
+
+/* ---------- 热力图 ---------- */
+function renderHeat(){
+  const start=new Date(DATA.dailyStart+'T00:00:00');
+  const offset=(start.getDay()+6)%7;
+  const vals=DATA.daily;
+  const max=Math.max(...vals,1);
+  const lv=v=>v===0?0:v<=2?1:v<=5?2:v<=8?3:4;
+  heatCells=[];
+  for(let i=0;i<offset;i++)heatCells.push(null);
+  vals.forEach((v,i)=>heatCells.push({d:dateAt(i),v,lv:lv(v)}));
+  while(heatCells.length%7)heatCells.push(null);
+  const cols=Math.ceil(heatCells.length/7);
+
+  // 桌面：整年视图
+  const grid=$('#heatGrid');
+  grid.style.gridTemplateColumns='';
+  grid.innerHTML=heatCells.map(c=>{
+    if(!c)return '<i></i>';
+    const cls=(c.lv?'v'+c.lv:'')+(c.d===DATA.updated?' today':'');
+    return '<i class="'+cls+'" data-date="'+c.d+'" title="'+c.d+' · '+c.v+' 篇"></i>';
+  }).join('');
+
+  // 月份标签
+  const hm=$('#heatMonths');
+  hm.style.gridTemplateColumns='repeat('+cols+',var(--heat-cell,12px))';
+  hm.style.gap='3px';
+  const seen=new Set();
+  let ml='';
+  heatCells.forEach((c,i)=>{
+    if(!c)return;
+    const mk=c.d.slice(0,7);
+    if(seen.has(mk))return;
+    seen.add(mk);
+    const col=Math.floor(i/7);
+    ml+='<span style="grid-column:'+(col+1)+'">'+(+mk.slice(5))+'月</span>';
+  });
+  hm.innerHTML=ml;
+
+  // 移动：月历视图
+  const pick=$('#monthPick');
+  const mks=DATA.monthly.map(m=>DATA.dailyStart.slice(0,4)+'-'+m.m);
+  let def=DATA.updated.slice(0,7);
+  if(!mks.includes(def))def=mks[mks.length-1];
+  pick.innerHTML=mks.map(mk=>'<button role="tab" data-mk="'+mk+'">'+(+mk.slice(5))+'月</button>').join('');
+  pick.querySelectorAll('button').forEach(btn=>{
+    btn.addEventListener('click',()=>selectMonth(btn.dataset.mk));
+  });
+  selectMonth(def);
+
+  $('#heatStat').innerHTML='活跃 <b>'+DATA.streak.active+'</b> 天 · 日均 <b>'+DATA.streak.avg+'</b> 篇 · 最长连续 <b>'+DATA.streak.best+'</b> 天';
+
+  syncHeatMode();
+}
+function selectMonth(mk){
+  activeMonth=mk;
+  const cells=heatCells.filter(c=>c&&c.d.slice(0,7)===mk);
+  const first=new Date(mk+'-01T00:00:00');
+  const blanks=(first.getDay()+6)%7;
+  const dim=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
+  const byD=new Map(cells.map(c=>[c.d,c]));
+  let html='';
+  for(let i=0;i<blanks;i++)html+='<i></i>';
+  for(let d=1;d<=dim;d++){
+    const ds=mk+'-'+String(d).padStart(2,'0');
+    const c=byD.get(ds);
+    const cls=c?((c.lv?'v'+c.lv:'')+(c.d===DATA.updated?' today':'')):'';
+    html+='<b class="'+cls+'"'+(c?' data-date="'+ds+'" title="'+ds+' · '+c.v+' 篇"':'')+'>'+d+'</b>';
+  }
+  $('#calGrid').innerHTML=html;
+  $('#monthPick').querySelectorAll('button').forEach(b=>{
+    const on=b.dataset.mk===mk;
+    b.setAttribute('aria-selected',on);
+    b.tabIndex=on?0:-1;
+  });
+  clearInterval(heatTimer);
+}
+function syncHeatMode(){
+  const panel=document.querySelector('.p-heat');
+  const content=panel.clientWidth-34;
+  const cell=Math.max(11,Math.min(16,Math.floor((content-20)/36-3)));
+  panel.style.setProperty('--heat-cell',cell+'px');
+  const yearOK=content>=36*cell+35*3+20;
+  $('#heatYear').hidden=!yearOK;
+  $('#heatMonthView').hidden=yearOK;
+}
+function bindHeat(){
+  ['#heatGrid','#calGrid'].forEach(sel=>{
+    $(sel).addEventListener('click',e=>{
+      const t=e.target.closest('[data-date]');
+      if(t)Drill.open('date',t.dataset.date);
+    });
+  });
+}
+
+/* ---------- 最近更新 / 藏书 / 页面 ---------- */
+function renderRecent(){
+  $('#recentList').innerHTML=DATA.recent.slice(0,8).map(r=>
+    '<li><a href="'+docHref(r.full)+'">'+
+    '<span class="rc" style="--c:'+catC(r.cat)+'">'+esc(r.cat)+'</span>'+
+    '<span class="rt">'+esc(r.t)+'</span>'+
+    '<span class="rd">'+r.date+'</span></a></li>'
+  ).join('');
+}
+function renderBooks(){
+  const top=DATA.books.top.slice(0,6);
+  const max=Math.max(...top.map(t=>t.v));
+  $('#bookBars').innerHTML=top.map(t=>
+    '<li><span class="bn">'+esc(t.name)+'</span><span class="bt"><span class="bf"></span></span><span class="bv">'+fmt(t.v)+'</span></li>'
+  ).join('');
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    [...$('#bookBars').children].forEach((li,i)=>{
+      li.querySelector('.bf').style.width=(top[i].v/max*100)+'%';
+      li.addEventListener('click',()=>Drill.open('bookcat',top[i].name));
+    });
+  }));
+  $('#bookAuth').innerHTML=DATA.books.authorList.slice(0,6).map((a,i)=>
+    '<span data-i="'+i+'">'+esc(a.n)+' <b>'+a.v+'</b></span>'
+  ).join('');
+  [...$('#bookAuth').children].forEach((sp,i)=>{
+    sp.addEventListener('click',()=>Drill.open('bookauthor',DATA.books.authorList[i].n));
+  });
+}
+function renderPages(){
+  $('#pgTotal').textContent=DATA.htmls.total+' 个';
+  const groups=DATA.htmls.groups;
+  $('#pgLegend').innerHTML=Object.keys(groups).map(g=>
+    '<span data-g="'+esc(g)+'" style="--c:'+(PAGEC[g]||'#d8b573')+'"><i></i>'+esc(g)+' '+groups[g]+'</span>'
+  ).join('');
+  $('#pageGrid').innerHTML=DATA.htmls.items.map(p=>
+    '<a class="pg" data-g="'+esc(p.g)+'" data-f="'+esc(p.f)+'" href="'+encodeURI(p.f)+'" '+
+    'style="--c:'+(PAGEC[p.g]||'#d8b573')+'" title="'+esc(p.t)+' — '+esc(p.d||'')+'">'+
+    '<i></i><span>'+esc(p.t.split(' · ')[0])+'</span></a>'
+  ).join('');
+  const lg=$('#pgLegend');
+  lg.querySelectorAll('span').forEach(s=>{
+    s.addEventListener('click',()=>Drill.open('pagegroup',s.dataset.g));
+  });
+  $('#pageGrid').addEventListener('click',e=>{
+    const a=e.target.closest('a.pg');
+    if(a){e.preventDefault();Drill.open('page',a.dataset.f);}
+  });
+}
+
+/* ---------- 折线 / 柱状 ---------- */
+function monthTicks(){
+  const ticks=[];
+  const start=new Date(DATA.dailyStart+'T00:00:00');
+  DATA.monthly.forEach(m=>{
+    const d=new Date(DATA.dailyStart.slice(0,4)+'-'+m.m+'-01T00:00:00');
+    const i=Math.round((d-start)/86400000);
+    if(i>=0&&i<DATA.daily.length)ticks.push({i,label:(+m.m)+'月'});
+  });
+  return ticks;
+}
+function drawGrowth(p){
+  const {ctx,w,h}=fitCanvas($('#growth'));
+  const padL=44,padR=14,padT=16,padB=26;
+  const iw=w-padL-padR,ih=h-padT-padB;
+  const n=cumArr.length,max=cumArr[n-1]||1;
+  const x=i=>padL+iw*i/(n-1),y=v=>padT+ih*(1-v/max);
+  ctx.strokeStyle='rgba(255,255,255,.07)';
+  ctx.fillStyle='rgba(95,107,128,.9)';
+  ctx.font='10px ui-monospace,monospace';
+  ctx.textAlign='right';
+  for(let g=0;g<=4;g++){
+    const v=max*g/4,yy=y(v);
+    ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(w-padR,yy);ctx.stroke();
+    ctx.fillText(Math.round(v),padL-7,yy+3);
+  }
+  ctx.textAlign='center';
+  monthTicks().forEach(t=>{
+    ctx.strokeStyle='rgba(255,255,255,.05)';
+    ctx.beginPath();ctx.moveTo(x(t.i),padT);ctx.lineTo(x(t.i),padT+ih);ctx.stroke();
+    ctx.fillText(t.label,x(t.i),h-8);
+  });
+  const cnt=Math.max(2,Math.round(n*p));
+  const grad=ctx.createLinearGradient(0,padT,0,padT+ih);
+  grad.addColorStop(0,'rgba(216,181,115,.30)');
+  grad.addColorStop(1,'rgba(216,181,115,0)');
+  ctx.beginPath();
+  for(let i=0;i<cnt;i++){const px=x(i),py=y(cumArr[i]);i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.lineTo(x(cnt-1),padT+ih);ctx.lineTo(padL,padT+ih);ctx.closePath();
+  ctx.fillStyle=grad;ctx.fill();
+  ctx.beginPath();
+  for(let i=0;i<cnt;i++){const px=x(i),py=y(cumArr[i]);i?ctx.lineTo(px,py):ctx.moveTo(px,py);}
+  ctx.strokeStyle='#e6c88b';ctx.lineWidth=2;
+  ctx.shadowColor='rgba(216,181,115,.7)';ctx.shadowBlur=8;
+  ctx.stroke();ctx.shadowBlur=0;
+  const ex=x(cnt-1),ey=y(cumArr[cnt-1]);
+  ctx.beginPath();ctx.arc(ex,ey,4,0,7);ctx.fillStyle='#ffe9b8';
+  ctx.shadowColor='rgba(255,233,184,.8)';ctx.shadowBlur=10;ctx.fill();ctx.shadowBlur=0;
+  if(hoverG>=0){
+    const hx=x(hoverG),hy=y(cumArr[hoverG]);
+    ctx.strokeStyle='rgba(216,181,115,.5)';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(hx,padT);ctx.lineTo(hx,padT+ih);ctx.stroke();
+    ctx.beginPath();ctx.arc(hx,hy,4.5,0,7);ctx.fillStyle='#fff';ctx.fill();
+    ctx.strokeStyle='#d8b573';ctx.stroke();
+  }
+}
+function drawBars(p){
+  const {ctx,w,h}=fitCanvas($('#bars'));
+  const padL=44,padR=14,padT=18,padB=26;
+  const iw=w-padL-padR,ih=h-padT-padB;
+  const ms=DATA.monthly,max=Math.max(...ms.map(m=>m.v))||1;
+  const bw=Math.min(46,iw/ms.length*.5);
+  ctx.strokeStyle='rgba(255,255,255,.07)';
+  ctx.fillStyle='rgba(95,107,128,.9)';
+  ctx.font='10px ui-monospace,monospace';
+  ctx.textAlign='right';
+  for(let g=0;g<=3;g++){
+    const v=max*g/3,yy=padT+ih*(1-v/max);
+    ctx.beginPath();ctx.moveTo(padL,yy);ctx.lineTo(w-padR,yy);ctx.stroke();
+    ctx.fillText(Math.round(v),padL-7,yy+3);
+  }
+  ms.forEach((m,i)=>{
+    const cxm=padL+iw*(i+.5)/ms.length;
+    const bh=ih*(m.v/max)*p;
+    const on=hoverB===i;
+    const g2=ctx.createLinearGradient(0,padT+ih-bh,0,padT+ih);
+    if(on){g2.addColorStop(0,'#ffe9b8');g2.addColorStop(1,'#d8b573');}
+    else{g2.addColorStop(0,'rgba(236,207,148,.95)');g2.addColorStop(1,'rgba(163,129,68,.75)');}
+    ctx.fillStyle=g2;
+    ctx.shadowColor='rgba(216,181,115,.5)';ctx.shadowBlur=on?14:5;
+    ctx.beginPath();
+    const r=Math.min(5,bw/2);
+    const bx=cxm-bw/2,by=padT+ih-bh;
+    ctx.moveTo(bx,by+bh);
+    ctx.lineTo(bx,by+r);ctx.quadraticCurveTo(bx,by,bx+r,by);
+    ctx.lineTo(bx+bw-r,by);ctx.quadraticCurveTo(bx+bw,by,bx+bw,by+r);
+    ctx.lineTo(bx+bw,by+bh);ctx.closePath();
+    ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle=on?'#ffe9b8':'rgba(149,161,181,.9)';
+    ctx.textAlign='center';
+    ctx.fillText(m.v,cxm,by-6);
+    ctx.fillText((+m.m)+'月',cxm,h-8);
+  });
+}
+function bindChartEvents(){
+  const gEl=$('#growth');
+  gEl.addEventListener('mousemove',e=>{
+    const r=gEl.getBoundingClientRect();
+    const padL=44,padR=14;
+    const iw=r.width-padL-padR;
+    let i=Math.round((e.clientX-r.left-padL)/iw*(cumArr.length-1));
+    i=Math.max(0,Math.min(cumArr.length-1,i));
+    if(i!==hoverG){hoverG=i;drawGrowth(1);}
+    showTip(e.clientX,e.clientY,dateAt(i)+' · 累计 <b>'+fmt(cumArr[i])+'</b> 篇');
+  });
+  gEl.addEventListener('mouseleave',()=>{hoverG=-1;drawGrowth(1);hideTip();});
+  const bEl=$('#bars');
+  bEl.addEventListener('mousemove',e=>{
+    const r=bEl.getBoundingClientRect();
+    const padL=44,padR=14;
+    const iw=r.width-padL-padR;
+    let i=Math.floor((e.clientX-r.left-padL)/iw*DATA.monthly.length);
+    i=Math.max(0,Math.min(DATA.monthly.length-1,i));
+    if(i!==hoverB){hoverB=i;drawBars(1);}
+    const m=DATA.monthly[i];
+    showTip(e.clientX,e.clientY,'2026-'+m.m+' · 产出 <b>'+m.v+'</b> 篇');
+  });
+  bEl.addEventListener('mouseleave',()=>{hoverB=-1;drawBars(1);hideTip();});
+  const dEl=$('#donut');
+  dEl.addEventListener('mousemove',e=>{
+    const idx=donutSegAt(e);
+    if(idx!==hoverD){hoverD=idx;drawDonut(1);}
+    if(idx>=0){
+      const c=catsSorted[idx];
+      showTip(e.clientX,e.clientY,esc(c.n)+' · <b>'+fmt(c.c)+'</b> 篇 · '+(c.c/DATA.docs.total*100).toFixed(1)+'%');
+    }else hideTip();
+  });
+  dEl.addEventListener('mouseleave',()=>{hoverD=-1;drawDonut(1);hideTip();});
+  dEl.addEventListener('click',e=>{
+    const idx=donutSegAt(e);
+    if(idx>=0)Drill.open('cat',catsSorted[idx].n);
+  });
+  gEl.addEventListener('click',()=>Drill.open('active'));
+  bEl.addEventListener('click',e=>{
+    const r=bEl.getBoundingClientRect();
+    const padL=44,padR=14;
+    const iw=r.width-padL-padR;
+    let i=Math.floor((e.clientX-r.left-padL)/iw*DATA.monthly.length);
+    i=Math.max(0,Math.min(DATA.monthly.length-1,i));
+    Drill.open('month',DATA.monthly[i].m);
+  });
+}
+function bindTabs(){
+  document.querySelectorAll('.chart-tabs button').forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      document.querySelectorAll('.chart-tabs button').forEach(b=>{
+        const on=b===btn;
+        b.classList.toggle('on',on);
+        b.setAttribute('aria-selected',on);
+      });
+      $('#growth').hidden=btn.dataset.tab!=='growth';
+      $('#bars').hidden=btn.dataset.tab!=='bars';
+      if(btn.dataset.tab==='growth')drawGrowth(1);
+      else drawBars(1);
+    });
+  });
+}
+
+/* ---------- 下钻 ---------- */
+const allDocs=[];
+function buildAllDocs(){
+  allDocs.length=0;
+  for(const cat in DATA.docs.detail){
+    for(const [date,title,full,chars] of DATA.docs.detail[cat]){
+      allDocs.push({cat:cat,date:date,title:title,full:full,chars:chars});
+    }
+  }
+}
+function docsOfCat(key){return allDocs.filter(d=>d.cat===key);}
+function docsOfMonth(mm){return allDocs.filter(d=>d.date&&d.date.slice(5,7)===mm);}
+function docsOfSoft(sub){
+  return allDocs.filter(d=>d.cat==='软考'&&d.full.indexOf('（')>=0&&d.full.split('/')[1].replace(/^（[高中]级）/,'')===sub);
+}
+const LIMIT=300;
+function docRow(d,showDate){
+  const dt=showDate===false
+    ?'<span class="d-date cat-chip" style="--cc:'+catC(d.cat)+'">'+esc(d.cat)+'</span>'
+    :'<span class="d-date'+(d.date?'':' none')+'">'+esc(d.date||'无日期')+'</span>';
+  return '<li><a class="d-doc" href="'+docHref(d.full)+'">'+dt+
+    '<span class="d-main"><span class="d-t">'+esc(d.title)+'</span>'+
+    '<span class="d-m">'+esc(d.cat)+' · '+fmt(d.chars)+' 字 · '+esc(d.full)+'</span></span></a></li>';
+}
+function navRow(attrs,label,sub,extra,raw){
+  return '<li><button class="d-nav" type="button" '+attrs+'>'+
+    '<span class="d-nv-t">'+(raw?label:esc(label))+'</span>'+
+    '<span class="d-nv-s">'+(sub==null?'':sub)+'</span>'+
+    '<span class="d-nv-a">'+(extra||'›')+'</span></button></li>';
+}
+const VIEWS={
+  home:function(){
+    return {title:'数据下钻 · 总览',
+      sub:'知识库 · <b>'+fmt(DATA.docs.total)+'</b> 篇文档 / <b>'+fmt(DATA.docs.chars)+'</b> 字',
+      search:false,
+      html:'<li><div class="d-note">点击下方任一入口，或直接点击大屏上的指标卡、图表、热力格与列表项进入对应明细。</div></li>'+
+        navRow('data-go="docs"','文档分类总览',fmt(DATA.docs.total)+' 篇')+
+        navRow('data-go="chars"','字数排行 Top 100',fmt(DATA.docs.charsWan)+' 万字')+
+        navRow('data-go="active"','每日产出明细',DATA.streak.active+' 天活跃')+
+        navRow('data-go="subjects"','软考科目进度',DATA.soft.total+' 篇')+
+        navRow('data-go="books"','电子藏书分类 / 作者',fmt(DATA.books.total)+' 册')+
+        navRow('data-go="pages"','独立页面矩阵',DATA.htmls.total+' 个')+
+        navRow('data-go="recent"','最近更新',DATA.recent.length+' 条')};
+  },
+  docs:function(){
+    const cats=DATA.docs.cats.slice().sort((a,b)=>b.c-a.c);
+    return {title:'文档分类总览',
+      sub:'共 <b>'+fmt(DATA.docs.total)+'</b> 篇 · <b>'+fmt(DATA.docs.chars)+'</b> 字',
+      search:false,
+      html:cats.map(c=>navRow('data-go="cat" data-key="'+esc(c.n)+'"',
+        '<i class="d-dot" style="--cc:'+catC(c.n)+'"></i>'+esc(c.n),
+        fmt(c.c)+' 篇 · '+c.w+' 万字 · '+(c.c/DATA.docs.total*100).toFixed(1)+'%',null,true)).join('')};
+  },
+  cat:function(key){
+    const list=docsOfCat(key);
+    const cat=DATA.docs.cats.filter(c=>c.n===key)[0]||{w:0};
+    return {title:key+' · 文档明细',sub:'<b>'+fmt(list.length)+'</b> 篇 · <b>'+cat.w+'</b> 万字',
+      search:true,rows:list.map(d=>docRow(d)),empty:'该分类暂无文档'};
+  },
+  date:function(key){
+    const list=dayDocs.get(key)||[];
+    return {title:key+' · 当日文档',sub:'<b>'+fmt(list.length)+'</b> 篇',
+      search:true,rows:list.length?list.map(d=>docRow(d,false)):[],
+      empty:'这一天没有文档产出'};
+  },
+  month:function(mm){
+    const list=docsOfMonth(mm);
+    const y=(DATA.dailyStart||'2026').slice(0,4);
+    return {title:y+' 年 '+mm+' 月 · 月度明细',sub:'<b>'+fmt(list.length)+'</b> 篇 · 按日期倒序',
+      search:true,rows:list.map(d=>docRow(d)),empty:'该月没有文档产出'};
+  },
+  soft:function(sub){
+    const list=docsOfSoft(sub);
+    return {title:sub+' · 学习记录',sub:'<b>'+fmt(list.length)+'</b> 篇',
+      search:true,rows:list.map(d=>docRow(d)),empty:'该科目暂无记录'};
+  },
+  subjects:function(){
+    const subs=DATA.soft.subs.slice().sort((a,b)=>b.c-a.c);
+    return {title:'软考科目进度',sub:'共 <b>'+fmt(DATA.soft.total)+'</b> 篇 · <b>'+DATA.soft.charsWan+'</b> 万字',
+      search:false,
+      html:subs.map(s=>navRow('data-go="soft" data-key="'+esc(s.n)+'"',esc(s.n),fmt(s.c)+' 篇 · '+s.w+' 万字')).join('')};
+  },
+  chars:function(){
+    const list=allDocs.slice().sort((a,b)=>b.chars-a.chars).slice(0,100);
+    return {title:'字数排行 · Top 100',sub:'全库 <b>'+fmt(DATA.docs.chars)+'</b> 字（'+DATA.docs.charsWan+' 万字）',
+      search:true,
+      rows:list.map((d,i)=>'<li><a class="d-doc" href="'+docHref(d.full)+'"><span class="d-date">#'+(i+1)+'</span>'+
+        '<span class="d-main"><span class="d-t">'+esc(d.title)+'</span>'+
+        '<span class="d-m">'+esc(d.cat)+' · '+fmt(d.chars)+' 字</span></span></a></li>'),
+      empty:'暂无数据'};
+  },
+  active:function(){
+    const start=new Date(DATA.dailyStart+'T00:00:00');
+    const rows=[];
+    for(let i=DATA.daily.length-1;i>=0;i--){
+      const v=DATA.daily[i];
+      if(v>0){
+        const d=new Date(start.getTime()+i*86400000);
+        const p=n=>String(n).padStart(2,'0');
+        const ds=d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+        rows.push(navRow('data-go="date" data-key="'+ds+'"',ds,'<b>'+v+'</b> 篇'));
+      }
+    }
+    return {title:'每日产出明细',
+      sub:'活跃 <b>'+DATA.streak.active+'</b> 天 · 最长连记 <b>'+DATA.streak.best+'</b> 天 · 日均 <b>'+DATA.streak.avg+'</b> 篇',
+      search:true,rows:rows,empty:'暂无活跃记录'};
+  },
+  recent:function(){
+    return {title:'最近更新',sub:'最近 <b>'+DATA.recent.length+'</b> 条记录',search:true,
+      rows:DATA.recent.map(r=>'<li><a class="d-doc" href="'+docHref(r.full||'')+'">'+
+        '<span class="d-date">'+esc(r.d)+'</span>'+
+        '<span class="d-main"><span class="d-t">'+esc(r.t)+'</span>'+
+        '<span class="d-m"><i class="d-dot" style="--cc:'+catC(r.cat)+'"></i>'+esc(r.cat)+'</span></span></a></li>'),
+      empty:'暂无最近更新'};
+  },
+  books:function(){
+    const b=DATA.books;
+    let html='<li><div class="d-note">共 <b>'+fmt(b.total)+'</b> 册电子书（epub / mobi / azw3）· <b>'+fmt(b.authors)+'</b> 位作者 · <b>'+fmt(b.cats)+'</b> 个分类。点击分类或作者查看抽样书单。</div></li>';
+    html+='<li><div class="d-head">分类 TOP 12</div></li>';
+    html+=b.catList.map(c=>navRow('data-go="bookcat" data-key="'+esc(c.n)+'"',esc(c.n),'<b>'+fmt(c.v)+'</b> 册')).join('');
+    html+='<li><div class="d-head">作者 TOP 10</div></li>';
+    html+=b.authorList.map(a=>navRow('data-go="bookauthor" data-key="'+esc(a.n)+'"',esc(a.n),'<b>'+fmt(a.v)+'</b> 册')).join('');
+    return {title:'电子藏书',sub:fmt(b.total)+' 册 · '+fmt(b.authors)+' 位作者',search:false,html:html};
+  },
+  bookcat:function(key){
+    const c=DATA.books.catList.filter(x=>x.n===key)[0]||{v:0,b:[]};
+    return {title:key+' · 分类书单',sub:'共 <b>'+fmt(c.v)+'</b> 册 · 抽样展示 '+c.b.length+' 册',
+      search:true,
+      rows:c.b.map(x=>'<li><a class="d-doc" href="'+esc(x[2])+'" target="_blank" rel="noopener">'+
+        '<span class="d-date none">'+esc(x[1])+'</span>'+
+        '<span class="d-main"><span class="d-t">'+esc(x[0])+'</span>'+
+        '<span class="d-m">'+esc(key)+' · epub / mobi / azw3</span></span></a></li>'),
+      empty:'暂无抽样书目'};
+  },
+  bookauthor:function(key){
+    const a=DATA.books.authorList.filter(x=>x.n===key)[0]||{v:0,b:[]};
+    return {title:key+' · 作者书目',sub:'共 <b>'+fmt(a.v)+'</b> 册 · 抽样展示 '+a.b.length+' 册',
+      search:true,
+      rows:a.b.map(x=>'<li><a class="d-doc" href="'+esc(x[2])+'" target="_blank" rel="noopener">'+
+        '<span class="d-date none">'+esc(x[1])+'</span>'+
+        '<span class="d-main"><span class="d-t">'+esc(x[0])+'</span>'+
+        '<span class="d-m">'+esc(key)+' · epub / mobi / azw3</span></span></a></li>'),
+      empty:'暂无抽样书目'};
+  },
+  pages:function(){
+    const groups=['工具','视觉','游戏','其他'].filter(g=>DATA.htmls.groups[g]);
+    return {title:'独立页面矩阵',sub:'共 <b>'+DATA.htmls.total+'</b> 个独立页面',search:false,
+      html:groups.map(g=>navRow('data-go="pagegroup" data-key="'+g+'"',g,DATA.htmls.groups[g]+' 个')).join('')+
+        '<li><div class="d-head">全部页面</div></li>'+
+        DATA.htmls.items.map(p=>navRow('data-go="page" data-key="'+esc(p.f)+'"',esc(p.t),esc(p.g))).join('')};
+  },
+  pagegroup:function(g){
+    const items=DATA.htmls.items.filter(p=>p.g===g);
+    return {title:g+' · 页面清单',sub:'<b>'+items.length+'</b> 个页面',search:true,
+      rows:items.map(p=>navRow('data-go="page" data-key="'+esc(p.f)+'"',esc(p.t),esc(p.d||p.g))),
+      empty:'该分组暂无页面'};
+  },
+  page:function(f){
+    const p=DATA.htmls.items.filter(x=>x.f===f)[0];
+    if(!p)return {title:'页面详情',sub:'',search:false,rows:[],empty:'未找到该页面'};
+    return {title:p.t,sub:'<b>'+esc(p.g)+'</b> · '+esc(p.f),search:false,
+      html:'<li><div class="d-note">'+esc(p.d||'暂无页面描述')+'</div></li>'+
+        '<li><a class="d-nav" href="'+pageHref(p.f)+'"><span class="d-nv-t">打开页面</span><span class="d-nv-a">↗</span></a></li>'};
+  }
+};
+
+const Drill=(function(){
+  const panel=$('#drill'),mask=$('#drillMask'),titleEl=$('#drillTitle'),subEl=$('#drillSub'),
+        backBtn=$('#drillBack'),closeBtn=$('#drillClose'),searchBox=$('#drillSearch'),
+        input=$('#drillFilter'),countEl=$('#drillCount'),bodyEl=$('#drillBody'),
+        listEl=$('#drillList'),emptyEl=$('#drillEmpty');
+  let stack=[],lastFocus=null;
+  function render(){
+    const cur=stack[stack.length-1];
+    if(!cur)return;
+    const v=VIEWS[cur.type](cur.key);
+    titleEl.textContent=v.title;
+    subEl.innerHTML=v.sub||'';
+    backBtn.hidden=stack.length<=1;
+    searchBox.style.display=v.search?'':'none';
+    input.value='';
+    if(v.search)renderRows(v);
+    else{
+      listEl.innerHTML=v.html||'';
+      listEl.style.display='';
+      emptyEl.classList.remove('show');
+      countEl.textContent='';
+    }
+    bodyEl.scrollTop=0;
+  }
+  function renderRows(v){
+    const rows=v.rows||[];
+    const limitNote=rows.length>LIMIT?'<li><div class="d-note">共 '+rows.length+' 条，当前显示前 '+LIMIT+' 条 · 输入关键词可过滤定位</div></li>':'';
+    listEl.innerHTML=limitNote+rows.slice(0,LIMIT).join('');
+    listEl.style.display=rows.length?'':'none';
+    emptyEl.classList.toggle('show',rows.length===0);
+    emptyEl.innerHTML='<b>∅</b>'+(v.empty||'没有匹配的数据');
+    countEl.textContent=rows.length+' / '+rows.length;
+    filterRows();
+  }
+  function filterRows(){
+    const cur=stack[stack.length-1];
+    if(!cur)return;
+    const v=VIEWS[cur.type](cur.key);
+    if(!v.search){countEl.textContent='';return;}
+    const kw=input.value.trim().toLowerCase();
+    const items=listEl.children;
+    let shown=0;
+    for(let i=0;i<items.length;i++){
+      const li=items[i];
+      const txt=li.textContent||'';
+      if(txt.indexOf('共 ')===0&&txt.indexOf('当前显示前')>=0)continue;
+      if(li.tagName!=='LI'||!(li.querySelector('.d-doc')||li.querySelector('.d-nav')))continue;
+      const hit=!kw||txt.toLowerCase().indexOf(kw)>=0;
+      li.style.display=hit?'':'none';
+      if(hit)shown++;
+    }
+    if(v.rows&&v.rows.length){
+      emptyEl.classList.toggle('show',shown===0);
+      countEl.textContent=kw?(shown+' / '+v.rows.length):(v.rows.length+' 条');
+    }else{
+      countEl.textContent='';
+    }
+  }
+  function open(type,key,opts){
+    if(!opts||!opts.push)stack=[];
+    stack.push({type:type,key:key});
+    if(!panel.classList.contains('open')){
+      if(window.PanelKit)PanelKit.announce('dashboard-pro-drill');
+      if(window.DockKit&&DockKit.collapsed&&!DockKit.collapsed())DockKit.toggle();
+      lastFocus=document.activeElement;
+      document.documentElement.classList.add('drill-open');
+      mask.classList.add('open');
+      mask.setAttribute('aria-hidden','false');
+      panel.classList.add('open');
+      panel.setAttribute('aria-hidden','false');
+      closeBtn.focus({preventScroll:true});
+    }
+    render();
+  }
+  function go(type,key){open(type,key,{push:true});}
+  function back(){
+    if(stack.length<=1){close();return;}
+    stack.pop();
+    render();
+  }
+  function close(){
+    if(!panel.classList.contains('open'))return;
+    stack=[];
+    document.documentElement.classList.remove('drill-open');
+    if(lastFocus&&lastFocus.focus)lastFocus.focus({preventScroll:true});
+    lastFocus=null;
+    panel.classList.remove('open');
+    panel.setAttribute('aria-hidden','true');
+    mask.classList.remove('open');
+    mask.setAttribute('aria-hidden','true');
+  }
+  if(window.PanelKit)PanelKit.claim('dashboard-pro-drill',close);
+  mask.addEventListener('click',close);
+  closeBtn.addEventListener('click',close);
+  backBtn.addEventListener('click',back);
+  input.addEventListener('input',filterRows);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&panel.classList.contains('open')){e.preventDefault();close();}
+  });
+  listEl.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-go]');
+    if(btn)go(btn.getAttribute('data-go'),btn.getAttribute('data-key'));
+  });
+  return {open:open,go:go,close:close};
+})();
+
+/* ---------- resize ---------- */
+let rzT=null;
+function bindResize(){
+  window.addEventListener('resize',()=>{
+    clearTimeout(rzT);
+    rzT=setTimeout(()=>{
+      syncHeatMode();
+      if(!$('#growth').hidden)drawGrowth(1);else drawBars(1);
+      drawDonut(1);
+    },160);
+  });
+}
+
+boot();
+</script>
+</body>
+</html>

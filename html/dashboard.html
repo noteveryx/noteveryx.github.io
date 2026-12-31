@@ -210,6 +210,21 @@
   .back-btn{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#e9f4ff;
     border:1px solid rgba(255,255,255,.26);background:rgba(14,18,32,.48)}
   .back-btn:hover{border-color:var(--cyan);color:var(--cyan)}
+  .swap-btn{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 13px;border-radius:8px;
+    font-size:12px;letter-spacing:.1em;color:#f0e3c4;text-decoration:none;white-space:nowrap;cursor:pointer;
+    border:1px solid rgba(216,181,115,.35);background:linear-gradient(160deg,rgba(216,181,115,.14),rgba(216,181,115,.04));
+    backdrop-filter:blur(8px);transition:border-color .18s,color .18s,box-shadow .18s,transform .12s}
+  .swap-btn i{width:9px;height:9px;transform:rotate(45deg);border-radius:2px;flex:0 0 auto;
+    background:linear-gradient(135deg,#f6e3b4,#d8b573 55%,#8f7440);
+    box-shadow:0 0 8px rgba(216,181,115,.5),inset 0 0 3px rgba(255,255,255,.4)}
+  .swap-btn:hover{border-color:rgba(242,221,171,.65);color:#ffe9b8;
+    box-shadow:0 0 16px rgba(216,181,115,.4);transform:translateY(-1px)}
+  .swap-btn:active{transform:translateY(0)}
+  @media (max-width:900px), (max-height:560px){
+    .swap-btn{height:28px;padding:0 10px;border-radius:6px;font-size:11px;letter-spacing:.05em;gap:5px}
+    .swap-btn i{width:7px;height:7px}
+    .swap-btn:active{transform:scale(.96)}
+  }
   html.drill-open .dk{visibility:hidden}
 
   /* ============ 最近更新 ============ */
@@ -341,6 +356,7 @@
     #stage{position:relative;left:auto;top:auto;transform:none !important;width:100%;height:auto;min-height:100%;
       padding:14px 12px 18px}
     .hdr{height:auto;min-height:84px;margin-bottom:10px}
+    .hdr-frame{display:none}
     .hdr-left,.hdr-right{position:static;flex-wrap:wrap}
     .hdr{flex-wrap:wrap;justify-content:flex-start;gap:8px}
     .hdr-title{width:100%;order:2;padding:0 8px}
@@ -409,6 +425,7 @@
       <a class="back-btn" href="../x.html" title="返回独立页面" aria-label="返回">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
       </a>
+      <a class="swap-btn" href="dashboard-pro.html" title="切换到金黑风格大屏（数据驾驶舱）"><i aria-hidden="true"></i>金钻版</a>
       <div class="hdr-chip"><span class="dot"></span><b>SYSTEM ONLINE</b></div>
       <div class="hdr-chip"><span class="dot amber"></span><b>知识库可视化中枢</b></div>
     </div>
